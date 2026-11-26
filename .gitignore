@@ -41,6 +41,7 @@ runs/**/weights/last.pt
 
 # ── Old/broken training runs ──────────────────
 runs/detect/flood_sentinels_v1/
+runs/detect/flood_sentinels_v3-*/
 runs/detect/train/
 runs/detect/train-2/
 runs/detect/train-3/

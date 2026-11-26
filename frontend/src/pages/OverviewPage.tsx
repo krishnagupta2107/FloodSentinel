@@ -63,8 +63,13 @@ export function OverviewPage({ status, health, onRetry }: OverviewProps) {
       {demo?.is_demo_data && <DemoBanner message={demo.demo_warning} />}
 
       <section className="situation-hero">
+        <div className="editorial-corner-cross top-left" aria-hidden="true">+</div>
+        <div className="editorial-corner-cross top-right" aria-hidden="true">+</div>
         <div className="situation-copy">
-          <p className="page-kicker">Command overview · flood risk intelligence</p>
+          <p className="page-kicker">
+            <span>Command overview · flood risk intelligence</span>
+            <span className="editorial-tick">©2026 // 20'</span>
+          </p>
           <h1 className="page-display">
             Watch the catchment
             <em> before it overflows.</em>
@@ -101,6 +106,10 @@ export function OverviewPage({ status, health, onRetry }: OverviewProps) {
           </div>
         </div>
       </section>
+
+      <div className="editorial-giant-watermark" aria-hidden="true">
+        SENTINEL
+      </div>
 
       <div className="grid-6">
         <KpiCard
