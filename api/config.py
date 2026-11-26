@@ -48,7 +48,7 @@ class Settings(BaseModel):
     app_version: str = "1.0.0"
     api_prefix: str = "/api"
     host: str = os.getenv("API_HOST", "0.0.0.0")
-    port: int = int(os.getenv("API_PORT", "8000"))
+    port: int = int(os.getenv("PORT", os.getenv("API_PORT", "8000")))
     environment: str = os.getenv("ENVIRONMENT", "development")
 
     # CORS configuration - default to standard frontend development ports
