@@ -89,14 +89,14 @@ def check_models_health() -> dict[str, bool]:
         XGB_MODEL_PATH,
     )
     from src.floodsentinel.risk.overflow_predictor import (
-        DEFAULT_15M_MODEL_PATH,
-        DEFAULT_30M_MODEL_PATH,
+        MODEL_15MIN_PATH,
+        MODEL_30MIN_PATH,
     )
 
     yolo_ready = os.path.exists(settings.yolo_model_path)
     rainfall_ready = os.path.exists(XGB_MODEL_PATH) and os.path.exists(LSTM_MODEL_PATH)
-    overflow_ready = os.path.exists(DEFAULT_15M_MODEL_PATH) and os.path.exists(
-        DEFAULT_30M_MODEL_PATH
+    overflow_ready = os.path.exists(MODEL_15MIN_PATH) and os.path.exists(
+        MODEL_30MIN_PATH
     )
 
     return {
