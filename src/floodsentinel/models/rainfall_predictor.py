@@ -2,7 +2,6 @@ import os
 
 import joblib
 import numpy as np
-from tensorflow.keras.models import load_model
 from xgboost import XGBRegressor
 
 # =========================================================
@@ -66,6 +65,8 @@ class RainfallPredictor:
         # -------------------------------------------------
         # Load subdivision-aware LSTM
         # -------------------------------------------------
+
+        from tensorflow.keras.models import load_model
 
         self.lstm_model = load_model(LSTM_MODEL_PATH)
 

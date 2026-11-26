@@ -2,6 +2,17 @@ FROM python:3.10-slim
 
 WORKDIR /app
 
+# Configure low-memory & single-thread execution for container environments (512MB RAM)
+ENV TF_CPP_MIN_LOG_LEVEL="3" \
+    CUDA_VISIBLE_DEVICES="-1" \
+    TF_ENABLE_ONEDNN_OPTS="0" \
+    OMP_NUM_THREADS="1" \
+    MKL_NUM_THREADS="1" \
+    OPENBLAS_NUM_THREADS="1" \
+    VECLIB_MAXIMUM_THREADS="1" \
+    NUMEXPR_NUM_THREADS="1" \
+    PYTHONUNBUFFERED="1"
+
 # Install system dependencies for OpenCV and networking
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libgl1 \
@@ -25,5 +36,5 @@ COPY . .
 # Expose port (Render/Railway sets PORT env var)
 EXPOSE 8000
 
-# Start FastAPI server
-CMD ["sh", "-c", "uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# Start FastAPI server with 1 worker to strictly respect 512MB RAM limit
+CMD ["sh", "-c", "uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1"]
