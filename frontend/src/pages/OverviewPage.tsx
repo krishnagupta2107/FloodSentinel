@@ -11,6 +11,7 @@ import { RiskTable } from '../components/ui/RiskTable';
 import { FloodMap } from '../components/map/FloodMap';
 import { SiteDetailModal } from '../components/dashboard/SiteDetailModal';
 import { scorePercent } from '../utils/risk';
+import { FALLBACK_DEMO_DATA } from '../data/fallbackDemoData';
 
 interface OverviewProps {
   status: ApiStatus;
@@ -19,19 +20,24 @@ interface OverviewProps {
 }
 
 export function OverviewPage({ status, health, onRetry }: OverviewProps) {
-  const [demo, setDemo] = useState<DemoRiskResponse | null>(null);
+  const [demo, setDemo] = useState<DemoRiskResponse>(FALLBACK_DEMO_DATA);
   const [loadingDemo, setLoadingDemo] = useState(false);
   const [selectedSite, setSelectedSite] = useState<SiteRankOutput | null>(null);
   const [viewTab, setViewTab] = useState<'map' | 'chart'>('map');
 
   const loadData = () => {
-    if (status === 'online') {
-      setLoadingDemo(true);
-      api.demoRisk()
-        .then(setDemo)
-        .catch(() => setDemo(null))
-        .finally(() => setLoadingDemo(false));
-    }
+    setLoadingDemo(true);
+    api.demoRisk()
+      .then((data) => {
+        if (data?.ranked_sites?.length > 0) {
+          setDemo(data);
+        }
+      })
+      .catch(() => {
+        // Retain fallback demonstration data so the UI remains interactive
+        setDemo(FALLBACK_DEMO_DATA);
+      })
+      .finally(() => setLoadingDemo(false));
   };
 
   useEffect(() => {
@@ -88,7 +94,7 @@ export function OverviewPage({ status, health, onRetry }: OverviewProps) {
               type="button"
               className="btn btn-ghost"
               onClick={loadData}
-              disabled={loadingDemo || status !== 'online'}
+              disabled={loadingDemo}
               title="Refresh simulation data"
             >
               <RefreshCw size={13} className={loadingDemo ? 'spin' : ''} />

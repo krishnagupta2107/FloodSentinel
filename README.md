@@ -2,11 +2,18 @@
 
 ![CI](https://github.com/krishnagupta2107/FloodSentinel/actions/workflows/ci.yml/badge.svg)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![License](https://img.shields.io/badge/license-MIT-green)
+![Frontend](https://img.shields.io/badge/frontend-React%20%7C%20Vite%20%7C%20Vercel-black)
+![Backend](https://img.shields.io/badge/backend-FastAPI%20%7C%20Render-blueviolet)
 ![Model](https://img.shields.io/badge/model-YOLOv8m-orange)
+![License](https://img.shields.io/badge/license-MIT-green)
 
 **AI-powered storm drain blockage detection and flash-flood early warning.**  
-Detects blockages in CCTV drain footage, estimates occlusion severity, and feeds a risk engine to prioritise maintenance before floods start.
+Detects blockages in CCTV drain footage, estimates occlusion severity, and feeds a multi-modal risk fusion engine to prioritise maintenance before floods start.
+
+> **Live Deployments:**
+> - 🌐 **Interactive Web Dashboard (Vercel):** [https://flood-sentinel-psi.vercel.app/](https://flood-sentinel-psi.vercel.app/)
+> - ⚡ **FastAPI Backend (Render):** [https://floodsentinel-api-gg46.onrender.com](https://floodsentinel-api-gg46.onrender.com)
+> - 📖 **Interactive Swagger API Docs:** [https://floodsentinel-api-gg46.onrender.com/docs](https://floodsentinel-api-gg46.onrender.com/docs)
 
 > B.Tech CSE (AIML) Mini-Project — GLA University, Mathura | Team 166  
 > Mentor: Dr. Anuja Bhargava
