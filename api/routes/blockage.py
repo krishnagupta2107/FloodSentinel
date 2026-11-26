@@ -3,7 +3,8 @@ YOLOv8 CCTV drainage blockage detection & occlusion estimation endpoints.
 """
 
 import os
-from typing import List
+from typing import Annotated
+
 import cv2
 import numpy as np
 import pandas as pd
@@ -22,7 +23,9 @@ from src.floodsentinel.estimate_occlusion import detect_blockage
 
 router = APIRouter(tags=["CCTV Blockage Detection"])
 
-OCCLUSION_CSV = os.path.join(settings.base_dir, "runs", "detect", "occlusion_results.csv")
+OCCLUSION_CSV = os.path.join(
+    settings.base_dir, "runs", "detect", "occlusion_results.csv"
+)
 
 
 def _safe_sample_path(image_name: str) -> str:
@@ -76,8 +79,12 @@ def _to_response(filename: str, raw: dict) -> BlockageDetectResponse:
     ),
 )
 async def detect_uploaded_blockage(
-    file: UploadFile = File(..., description="CCTV drain image file (JPEG/PNG/WEBP)"),
-    conf: float = Query(0.25, ge=0.05, le=0.95, description="YOLO detection confidence threshold"),
+    file: Annotated[
+        UploadFile, File(description="CCTV drain image file (JPEG/PNG/WEBP)")
+    ],
+    conf: float = Query(
+        0.25, ge=0.05, le=0.95, description="YOLO detection confidence threshold"
+    ),
 ) -> BlockageDetectResponse:
     contents = await file.read()
     if not contents:
@@ -106,7 +113,7 @@ async def detect_uploaded_blockage(
     description="Returns sample storm drain CCTV images from the test set for interactive YOLOv8 inspection.",
 )
 def list_sample_images(limit: int = Query(18, ge=1, le=100)) -> SampleImagesResponse:
-    samples: List[SampleImageInfo] = []
+    samples: list[SampleImageInfo] = []
     seen = set()
 
     if os.path.exists(OCCLUSION_CSV):
@@ -125,7 +132,9 @@ def list_sample_images(limit: int = Query(18, ge=1, le=100)) -> SampleImagesResp
                 samples.append(
                     SampleImageInfo(
                         image_name=name,
-                        occlusion_percentage=round(float(row["occlusion_percentage"]), 2),
+                        occlusion_percentage=round(
+                            float(row["occlusion_percentage"]), 2
+                        ),
                         severity=str(row.get("severity", "Low")),
                         image_url=f"{settings.api_prefix}/blockage/sample-image/{name}",
                     )
@@ -159,7 +168,9 @@ def detect_sample_blockage(
 ) -> BlockageDetectResponse:
     full_path = _safe_sample_path(image_name)
     model = get_yolo_model()
-    raw = detect_blockage(full_path, model=model, conf=conf, include_annotated_image=True)
+    raw = detect_blockage(
+        full_path, model=model, conf=conf, include_annotated_image=True
+    )
     return _to_response(os.path.basename(full_path), raw)
 
 
@@ -170,4 +181,3 @@ def detect_sample_blockage(
 def get_sample_image(image_name: str):
     full_path = _safe_sample_path(image_name)
     return FileResponse(full_path, media_type="image/jpeg")
-

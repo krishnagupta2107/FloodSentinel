@@ -6,7 +6,8 @@ and fuses them into a single calibrated SiteRankOutput.
 
 import json
 import os
-from typing import Optional
+from typing import Annotated
+
 import cv2
 import numpy as np
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
@@ -46,21 +47,21 @@ router = APIRouter(tags=["End-to-End Pipeline"])
 )
 async def assess_pipeline(
     site_id: str = Form("SITE_CUSTOM_001"),
-    image_file: Optional[UploadFile] = File(None),
-    sample_image_name: Optional[str] = Form(None),
-    occlusion_percentage: Optional[float] = Form(None),
-    overflow_json: Optional[str] = Form(None),
-    rainfall_json: Optional[str] = Form(None),
-    weights_json: Optional[str] = Form(None),
-    vulnerability_score: Optional[float] = Form(None),
+    image_file: Annotated[UploadFile | None, File()] = None,
+    sample_image_name: str | None = Form(None),
+    occlusion_percentage: float | None = Form(None),
+    overflow_json: str | None = Form(None),
+    rainfall_json: str | None = Form(None),
+    weights_json: str | None = Form(None),
+    vulnerability_score: float | None = Form(None),
     conf: float = Form(0.25),
 ) -> PipelineAssessResponse:
-    blockage_resp: Optional[BlockageDetectResponse] = None
-    rainfall_resp: Optional[RainfallPredictResponse] = None
-    overflow_resp: Optional[OverflowPredictResponse] = None
+    blockage_resp: BlockageDetectResponse | None = None
+    rainfall_resp: RainfallPredictResponse | None = None
+    overflow_resp: OverflowPredictResponse | None = None
 
     occ_pct = occlusion_percentage
-    image_name: Optional[str] = sample_image_name
+    image_name: str | None = sample_image_name
 
     # 1. Model 1: YOLOv8 Blockage Detection
     if image_file is not None and image_file.filename:
@@ -70,25 +71,31 @@ async def assess_pipeline(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="Uploaded image file is empty.",
             )
-        img_bgr = cv2.imdecode(np.frombuffer(contents, dtype=np.uint8), cv2.IMREAD_COLOR)
+        img_bgr = cv2.imdecode(
+            np.frombuffer(contents, dtype=np.uint8), cv2.IMREAD_COLOR
+        )
         if img_bgr is None:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="Invalid image file uploaded.",
             )
-        raw = detect_blockage(img_bgr, model=get_yolo_model(), conf=conf, include_annotated_image=True)
+        raw = detect_blockage(
+            img_bgr, model=get_yolo_model(), conf=conf, include_annotated_image=True
+        )
         image_name = image_file.filename
         blockage_resp = _to_response(image_name, raw)
         occ_pct = blockage_resp.occlusion_percentage
     elif sample_image_name:
         sample_path = _safe_sample_path(sample_image_name)
-        raw = detect_blockage(sample_path, model=get_yolo_model(), conf=conf, include_annotated_image=True)
+        raw = detect_blockage(
+            sample_path, model=get_yolo_model(), conf=conf, include_annotated_image=True
+        )
         image_name = os.path.basename(sample_path)
         blockage_resp = _to_response(image_name, raw)
         occ_pct = blockage_resp.occlusion_percentage
 
     # 2. Parse weights if provided
-    fusion_weights: Optional[FusionWeights] = None
+    fusion_weights: FusionWeights | None = None
     if weights_json:
         try:
             w_in = FusionWeightsInput(**json.loads(weights_json))
@@ -100,7 +107,7 @@ async def assess_pipeline(
                 overflow_15min_weight=w_in.overflow_15min_weight,
                 overflow_30min_weight=w_in.overflow_30min_weight,
             )
-        except Exception as e:
+        except (ValueError, TypeError, json.JSONDecodeError, KeyError) as e:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=f"Invalid weights_json: {e}",
@@ -109,8 +116,8 @@ async def assess_pipeline(
     engine = get_fusion_engine(weights=fusion_weights)
 
     # 3. Model 2: Overflow Onset Prediction
-    p15: Optional[float] = None
-    p30: Optional[float] = None
+    p15: float | None = None
+    p30: float | None = None
     if overflow_json:
         try:
             tel = OverflowTelemetryInput(**json.loads(overflow_json))
@@ -121,14 +128,20 @@ async def assess_pipeline(
                 overflow_probability_30min=round(p30, 4),
                 overflow_score=round(ov_score, 4),
             )
-        except Exception as e:
+        except (
+            ValueError,
+            TypeError,
+            json.JSONDecodeError,
+            KeyError,
+            RuntimeError,
+        ) as e:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=f"Invalid overflow_json: {e}",
             )
 
     # 4. Model 3: Rainfall Forecasting
-    rain_mm: Optional[float] = None
+    rain_mm: float | None = None
     if rainfall_json:
         try:
             rain_req = RainfallPredictRequest(**json.loads(rainfall_json))
@@ -139,7 +152,13 @@ async def assess_pipeline(
             )
             rain_mm = res["average_prediction_mm"]
             rainfall_resp = RainfallPredictResponse(**res)
-        except Exception as e:
+        except (
+            ValueError,
+            TypeError,
+            json.JSONDecodeError,
+            KeyError,
+            RuntimeError,
+        ) as e:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=f"Invalid rainfall_json: {e}",
@@ -195,4 +214,3 @@ async def assess_pipeline(
         rainfall=rainfall_resp,
         overflow=overflow_resp,
     )
-

@@ -5,14 +5,12 @@ statistically calibrated risk score in [0.0, 1.0].
 """
 
 import os
-from typing import Optional, Union, Sequence
+from collections.abc import Sequence
+
 import numpy as np
 import pandas as pd
 
-
-BASE_DIR = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "../../../")
-)
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../"))
 DEFAULT_HISTORICAL_DATA = os.path.join(BASE_DIR, "rainfall_monthly.csv")
 
 
@@ -24,8 +22,8 @@ class RainfallNormalizer:
 
     def __init__(
         self,
-        historical_csv_path: Optional[str] = DEFAULT_HISTORICAL_DATA,
-        historical_values: Optional[Sequence[float]] = None,
+        historical_csv_path: str | None = DEFAULT_HISTORICAL_DATA,
+        historical_values: Sequence[float] | None = None,
     ):
         self.quantiles = None
         self.quantile_values = None
@@ -33,8 +31,8 @@ class RainfallNormalizer:
 
     def _load_distribution(
         self,
-        historical_csv_path: Optional[str],
-        historical_values: Optional[Sequence[float]],
+        historical_csv_path: str | None,
+        historical_values: Sequence[float] | None,
     ):
         data = None
         if historical_values is not None and len(historical_values) > 0:
@@ -46,7 +44,7 @@ class RainfallNormalizer:
                     data = df["RAINFALL"].dropna().values
                 elif "TARGET_RAINFALL" in df.columns:
                     data = df["TARGET_RAINFALL"].dropna().values
-            except Exception:
+            except (OSError, ValueError, KeyError, pd.errors.ParserError):
                 data = None
 
         if data is not None and len(data) > 0:
@@ -56,10 +54,14 @@ class RainfallNormalizer:
         else:
             # Fallback calibrated to India Meteorological Department (IMD) monthly rainfall distribution:
             # 0mm -> 0.0, 40mm (median) -> 0.50, 160mm (75th) -> 0.75, 350mm (90th) -> 0.90, 600mm -> 0.98
-            self.quantiles = np.array([0.0, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95, 0.99, 1.0])
-            self.quantile_values = np.array([0.0, 0.2, 5.0, 41.4, 166.4, 335.9, 450.8, 831.7, 2362.8])
+            self.quantiles = np.array(
+                [0.0, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95, 0.99, 1.0]
+            )
+            self.quantile_values = np.array(
+                [0.0, 0.2, 5.0, 41.4, 166.4, 335.9, 450.8, 831.7, 2362.8]
+            )
 
-    def normalize(self, rainfall_mm: Union[float, int, None]) -> float:
+    def normalize(self, rainfall_mm: float | None) -> float:
         """
         Converts rainfall mm to a normalized risk score between 0.0 and 1.0.
         """
@@ -81,5 +83,5 @@ class RainfallNormalizer:
         score = np.interp(val, self.quantile_values, self.quantiles)
         return float(np.clip(score, 0.0, 1.0))
 
-    def __call__(self, rainfall_mm: Union[float, int, None]) -> float:
+    def __call__(self, rainfall_mm: float | None) -> float:
         return self.normalize(rainfall_mm)

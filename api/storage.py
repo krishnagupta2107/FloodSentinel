@@ -6,7 +6,6 @@ import os
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from typing import Dict, Optional
 
 from api.config import settings
 
@@ -18,14 +17,13 @@ def _ensure_db_dir(db_path: str) -> None:
 
 
 @contextmanager
-def get_connection(db_path: Optional[str] = None):
+def get_connection(db_path: str | None = None):
     target_path = db_path or settings.db_path
     _ensure_db_dir(target_path)
     conn = sqlite3.connect(target_path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     try:
-        conn.execute(
-            """
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS alert_dispatches (
                 site_id TEXT PRIMARY KEY,
                 dispatched INTEGER NOT NULL DEFAULT 1,
@@ -33,15 +31,14 @@ def get_connection(db_path: Optional[str] = None):
                 notes TEXT,
                 updated_at TEXT NOT NULL
             )
-            """
-        )
+            """)
         conn.commit()
         yield conn
     finally:
         conn.close()
 
 
-def list_dispatches(db_path: Optional[str] = None) -> Dict[str, dict]:
+def list_dispatches(db_path: str | None = None) -> dict[str, dict]:
     with get_connection(db_path) as conn:
         rows = conn.execute(
             "SELECT site_id, dispatched, operator, notes, updated_at FROM alert_dispatches WHERE dispatched = 1"
@@ -61,9 +58,9 @@ def list_dispatches(db_path: Optional[str] = None) -> Dict[str, dict]:
 def upsert_dispatch(
     site_id: str,
     dispatched: bool = True,
-    operator: Optional[str] = None,
-    notes: Optional[str] = None,
-    db_path: Optional[str] = None,
+    operator: str | None = None,
+    notes: str | None = None,
+    db_path: str | None = None,
 ) -> dict:
     now = datetime.now(timezone.utc).isoformat()
     with get_connection(db_path) as conn:
@@ -89,9 +86,8 @@ def upsert_dispatch(
     }
 
 
-def delete_dispatch(site_id: str, db_path: Optional[str] = None) -> bool:
+def delete_dispatch(site_id: str, db_path: str | None = None) -> bool:
     with get_connection(db_path) as conn:
         cur = conn.execute("DELETE FROM alert_dispatches WHERE site_id = ?", (site_id,))
         conn.commit()
         return cur.rowcount > 0
-

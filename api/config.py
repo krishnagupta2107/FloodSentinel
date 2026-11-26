@@ -3,9 +3,8 @@ Configuration settings for FloodSentinel FastAPI backend.
 """
 
 import os
-from typing import List
-from pydantic import BaseModel
 
+from pydantic import BaseModel
 
 _BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../"))
 
@@ -15,8 +14,17 @@ def _resolve_default_yolo_path() -> str:
     if env_path:
         return env_path
     candidates = [
-        os.path.join(_BASE_DIR, "runs", "detect", "flood_sentinels_optimized_m-4", "weights", "best.pt"),
-        os.path.join(_BASE_DIR, "runs", "detect", "flood_sentinels_v3", "weights", "best.pt"),
+        os.path.join(
+            _BASE_DIR,
+            "runs",
+            "detect",
+            "flood_sentinels_optimized_m-4",
+            "weights",
+            "best.pt",
+        ),
+        os.path.join(
+            _BASE_DIR, "runs", "detect", "flood_sentinels_v3", "weights", "best.pt"
+        ),
     ]
     for path in candidates:
         if os.path.exists(path):
@@ -44,7 +52,7 @@ class Settings(BaseModel):
     environment: str = os.getenv("ENVIRONMENT", "development")
 
     # CORS configuration - default to standard frontend development ports
-    cors_origins: List[str] = (
+    cors_origins: list[str] = (
         os.getenv("CORS_ORIGINS", "").split(",")
         if os.getenv("CORS_ORIGINS")
         else [

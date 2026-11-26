@@ -36,7 +36,20 @@ class TestRainfallPredictEndpoint:
         return {
             "subdivision": "ANDAMAN & NICOBAR ISLANDS",
             "target_month": 1,
-            "rainfall_lags": [10.0, 20.0, 15.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0, 110.0],
+            "rainfall_lags": [
+                10.0,
+                20.0,
+                15.0,
+                30.0,
+                40.0,
+                50.0,
+                60.0,
+                70.0,
+                80.0,
+                90.0,
+                100.0,
+                110.0,
+            ],
         }
 
     def test_valid_rainfall_prediction(self, valid_rainfall_payload):
@@ -50,7 +63,11 @@ class TestRainfallPredictEndpoint:
         assert data["average_prediction_mm"] >= 0.0
 
     def test_invalid_sequence_length(self, valid_rainfall_payload):
-        valid_rainfall_payload["rainfall_lags"] = [10.0, 20.0, 30.0]  # Only 3 values instead of 12
+        valid_rainfall_payload["rainfall_lags"] = [
+            10.0,
+            20.0,
+            30.0,
+        ]  # Only 3 values instead of 12
         response = client.post("/api/risk/predict", json=valid_rainfall_payload)
         assert response.status_code == 422
         data = response.json()
@@ -153,7 +170,9 @@ class TestAlertsRankEndpoint:
         assert ranked[1]["site_id"] == "SITE_MEDIUM"
         assert ranked[2]["rank"] == 3
         assert ranked[2]["site_id"] == "SITE_LOW"
-        assert ranked[0]["risk_score"] > ranked[1]["risk_score"] > ranked[2]["risk_score"]
+        assert (
+            ranked[0]["risk_score"] > ranked[1]["risk_score"] > ranked[2]["risk_score"]
+        )
 
     def test_dynamic_telemetry_and_rainfall_evaluation(self):
         payload = {
@@ -176,7 +195,20 @@ class TestAlertsRankEndpoint:
                     "rainfall": {
                         "subdivision": "ANDAMAN & NICOBAR ISLANDS",
                         "target_month": 6,
-                        "rainfall_lags": [10, 20, 15, 30, 40, 50, 60, 70, 80, 90, 100, 110],
+                        "rainfall_lags": [
+                            10,
+                            20,
+                            15,
+                            30,
+                            40,
+                            50,
+                            60,
+                            70,
+                            80,
+                            90,
+                            100,
+                            110,
+                        ],
                     },
                 }
             ]

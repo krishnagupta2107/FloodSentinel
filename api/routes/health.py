@@ -3,9 +3,10 @@ Health check and model readiness endpoint.
 """
 
 from fastapi import APIRouter
-from api.schemas.api_models import HealthResponse, ModelReadiness
-from api.dependencies import check_models_health
+
 from api.config import settings
+from api.dependencies import check_models_health
+from api.schemas.api_models import HealthResponse, ModelReadiness
 
 router = APIRouter(tags=["Health"])
 

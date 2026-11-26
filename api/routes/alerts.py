@@ -2,9 +2,13 @@
 Unified multi-modal risk fusion, site prioritization, and alert dispatch endpoints.
 """
 
-from typing import List
 from fastapi import APIRouter, HTTPException, status
 
+from api.dependencies import (
+    get_fusion_engine,
+    get_overflow_predictor,
+    get_rainfall_predictor,
+)
 from api.schemas.api_models import (
     AlertDispatchListResponse,
     AlertDispatchRecord,
@@ -13,14 +17,9 @@ from api.schemas.api_models import (
     RankAlertsResponse,
     SiteRankOutput,
 )
-from api.dependencies import (
-    get_overflow_predictor,
-    get_rainfall_predictor,
-    get_fusion_engine,
-)
 from api.storage import delete_dispatch, list_dispatches, upsert_dispatch
-from src.floodsentinel.risk.schemas import FusionWeights, SiteInput
 from src.floodsentinel.risk.risk_ranker import rank_sites
+from src.floodsentinel.risk.schemas import FusionWeights, SiteInput
 
 router = APIRouter(tags=["Risk Fusion & Prioritization"])
 
@@ -63,7 +62,7 @@ def rank_alerts(request: RankAlertsRequest) -> RankAlertsResponse:
     overflow_pred = get_overflow_predictor()
     rainfall_pred = get_rainfall_predictor()
 
-    site_inputs: List[SiteInput] = []
+    site_inputs: list[SiteInput] = []
 
     for site_req in request.sites:
         p15 = site_req.overflow_probability_15min
@@ -76,7 +75,7 @@ def rank_alerts(request: RankAlertsRequest) -> RankAlertsResponse:
                 eval_p15, eval_p30 = overflow_pred.predict_proba(tel_dict)
                 p15 = p15 if p15 is not None else eval_p15
                 p30 = p30 if p30 is not None else eval_p30
-            except Exception as e:
+            except (ValueError, TypeError, KeyError, RuntimeError) as e:
                 raise HTTPException(
                     status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                     detail=f"Failed to evaluate overflow telemetry for site '{site_req.site_id}': {e}",
@@ -92,7 +91,7 @@ def rank_alerts(request: RankAlertsRequest) -> RankAlertsResponse:
                     target_month=site_req.rainfall.target_month,
                 )
                 rain_mm = rain_res["average_prediction_mm"]
-            except Exception as e:
+            except (ValueError, TypeError, KeyError, RuntimeError) as e:
                 raise HTTPException(
                     status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                     detail=f"Failed to evaluate rainfall forecast for site '{site_req.site_id}': {e}",
@@ -119,7 +118,7 @@ def rank_alerts(request: RankAlertsRequest) -> RankAlertsResponse:
             detail=str(e),
         )
 
-    output_list: List[SiteRankOutput] = []
+    output_list: list[SiteRankOutput] = []
     for r in ranked_results:
         output_list.append(
             SiteRankOutput(
@@ -131,8 +130,12 @@ def rank_alerts(request: RankAlertsRequest) -> RankAlertsResponse:
                 image_name=r.image_name,
                 occlusion_percentage=r.raw_inputs.get("occlusion_percentage"),
                 blockage_score=r.blockage_score,
-                overflow_probability_15min=r.raw_inputs.get("overflow_probability_15min"),
-                overflow_probability_30min=r.raw_inputs.get("overflow_probability_30min"),
+                overflow_probability_15min=r.raw_inputs.get(
+                    "overflow_probability_15min"
+                ),
+                overflow_probability_30min=r.raw_inputs.get(
+                    "overflow_probability_30min"
+                ),
                 overflow_score=r.overflow_score,
                 rainfall_prediction_mm=r.raw_inputs.get("rainfall_prediction_mm"),
                 rainfall_score=r.rainfall_score,
@@ -158,9 +161,7 @@ def rank_alerts(request: RankAlertsRequest) -> RankAlertsResponse:
 def get_alert_dispatches() -> AlertDispatchListResponse:
     rows = list_dispatches()
     return AlertDispatchListResponse(
-        dispatches={
-            k: AlertDispatchRecord(**v) for k, v in rows.items()
-        }
+        dispatches={k: AlertDispatchRecord(**v) for k, v in rows.items()}
     )
 
 
@@ -169,7 +170,9 @@ def get_alert_dispatches() -> AlertDispatchListResponse:
     response_model=AlertDispatchRecord,
     summary="Acknowledge an alert or dispatch a maintenance crew for a site",
 )
-def set_alert_dispatch(site_id: str, payload: AlertDispatchRequest) -> AlertDispatchRecord:
+def set_alert_dispatch(
+    site_id: str, payload: AlertDispatchRequest
+) -> AlertDispatchRecord:
     record = upsert_dispatch(
         site_id=site_id,
         dispatched=payload.dispatched,

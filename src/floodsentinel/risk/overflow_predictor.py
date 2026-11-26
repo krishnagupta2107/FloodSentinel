@@ -4,15 +4,13 @@ Loads the trained 15-minute and 30-minute XGBoost overflow onset models.
 """
 
 import os
+from typing import Any, ClassVar
+
 import joblib
-from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 import pandas as pd
 
-
-BASE_DIR = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "../../../")
-)
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../"))
 
 MODEL_15MIN_PATH = os.path.join(BASE_DIR, "models", "xgboost_overflow_15min.pkl")
 MODEL_30MIN_PATH = os.path.join(BASE_DIR, "models", "xgboost_overflow_30min.pkl")
@@ -26,7 +24,7 @@ class OverflowPredictor:
     Produces predicted overflow onset probabilities for 15-min and 30-min horizons.
     """
 
-    NUMERIC_FEATURES = [
+    NUMERIC_FEATURES: ClassVar[list[str]] = [
         "water_level_cm",
         "rise_rate_cm_per_15min",
         "rainfall_mm_per_hr",
@@ -58,7 +56,7 @@ class OverflowPredictor:
                 "pipe_material_PVC",
             ]
 
-    def _build_feature_vector(self, telemetry: Dict[str, Any]) -> np.ndarray:
+    def _build_feature_vector(self, telemetry: dict[str, Any]) -> np.ndarray:
         """
         Extracts and aligns features into the exact 12-dimensional vector expected by XGBoost.
         """
@@ -77,16 +75,14 @@ class OverflowPredictor:
         pipe_input = pd.DataFrame([{"pipe_material": pipe_mat}])
         try:
             pipe_encoded = self.pipe_encoder.transform(pipe_input)
-        except Exception:
+        except (ValueError, KeyError, TypeError):
             # Fallback if unknown
             pipe_encoded = np.zeros((1, 3))
 
         feature_matrix = np.hstack([numeric_arr, pipe_encoded])
         return feature_matrix
 
-    def predict_proba(
-        self, telemetry: Dict[str, Any]
-    ) -> Tuple[float, float]:
+    def predict_proba(self, telemetry: dict[str, Any]) -> tuple[float, float]:
         """
         Returns (prob_15min, prob_30min) for a single sensor telemetry reading.
         """
@@ -95,9 +91,7 @@ class OverflowPredictor:
         p30 = float(self.model_30min.predict_proba(X)[0, 1])
         return (np.clip(p15, 0.0, 1.0), np.clip(p30, 0.0, 1.0))
 
-    def predict_batch(
-        self, records: List[Dict[str, Any]]
-    ) -> List[Tuple[float, float]]:
+    def predict_batch(self, records: list[dict[str, Any]]) -> list[tuple[float, float]]:
         """
         Batch prediction for multiple telemetry readings.
         """

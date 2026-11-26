@@ -3,8 +3,9 @@ Underground sensor telemetry overflow prediction endpoint.
 """
 
 from fastapi import APIRouter, HTTPException, status
-from api.schemas.api_models import OverflowTelemetryInput, OverflowPredictResponse
-from api.dependencies import get_overflow_predictor, get_fusion_engine
+
+from api.dependencies import get_fusion_engine, get_overflow_predictor
+from api.schemas.api_models import OverflowPredictResponse, OverflowTelemetryInput
 
 router = APIRouter(tags=["Overflow Prediction"])
 
@@ -31,7 +32,7 @@ def predict_overflow(telemetry: OverflowTelemetryInput) -> OverflowPredictRespon
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(e),
         )
-    except Exception:
+    except Exception:  # noqa: BLE001
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to execute overflow onset prediction models.",

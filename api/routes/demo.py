@@ -4,22 +4,25 @@ Clearly labelled as synthetic demonstration data.
 """
 
 import os
+
 import pandas as pd
 from fastapi import APIRouter
 
-from api.schemas.api_models import DemoRiskResponse, SiteRankOutput
+from api.config import settings
 from api.dependencies import (
+    get_fusion_engine,
     get_overflow_predictor,
     get_rainfall_predictor,
-    get_fusion_engine,
 )
-from api.config import settings
-from src.floodsentinel.risk.schemas import SiteInput
+from api.schemas.api_models import DemoRiskResponse, SiteRankOutput
 from src.floodsentinel.risk.risk_ranker import rank_sites
+from src.floodsentinel.risk.schemas import SiteInput
 
 router = APIRouter(tags=["Demonstration"])
 
-OCCLUSION_CSV = os.path.join(settings.base_dir, "runs", "detect", "occlusion_results.csv")
+OCCLUSION_CSV = os.path.join(
+    settings.base_dir, "runs", "detect", "occlusion_results.csv"
+)
 
 
 def _select_balanced_demo_images() -> list:
@@ -39,12 +42,20 @@ def _select_balanced_demo_images() -> list:
         ]
 
     df = pd.read_csv(OCCLUSION_CSV)
-    high = df[df["occlusion_percentage"] >= 50.0].sort_values("occlusion_percentage", ascending=False).head(3)
-    med = df[(df["occlusion_percentage"] >= 25.0) & (df["occlusion_percentage"] < 50.0)].head(4)
+    high = (
+        df[df["occlusion_percentage"] >= 50.0]
+        .sort_values("occlusion_percentage", ascending=False)
+        .head(3)
+    )
+    med = df[
+        (df["occlusion_percentage"] >= 25.0) & (df["occlusion_percentage"] < 50.0)
+    ].head(4)
     low = df[df["occlusion_percentage"] < 25.0].head(3)
     selected = pd.concat([high, med, low], ignore_index=True)
     if len(selected) < 10:
-        extra = df[~df["image_name"].isin(selected["image_name"])].head(10 - len(selected))
+        extra = df[~df["image_name"].isin(selected["image_name"])].head(
+            10 - len(selected)
+        )
         selected = pd.concat([selected, extra], ignore_index=True)
     return selected.head(10).to_dict(orient="records")
 
@@ -65,7 +76,20 @@ def get_demo_risk() -> DemoRiskResponse:
 
     sample_images = _select_balanced_demo_images()
 
-    sample_rainfall_lookback = [12.0, 18.5, 45.0, 120.0, 310.0, 480.0, 520.0, 450.0, 280.0, 110.0, 35.0, 15.0]
+    sample_rainfall_lookback = [
+        12.0,
+        18.5,
+        45.0,
+        120.0,
+        310.0,
+        480.0,
+        520.0,
+        450.0,
+        280.0,
+        110.0,
+        35.0,
+        15.0,
+    ]
     subdivision = "ANDAMAN & NICOBAR ISLANDS"
     rain_result = rainfall_pred.predict(
         previous_12_months=sample_rainfall_lookback,
@@ -76,30 +100,89 @@ def get_demo_risk() -> DemoRiskResponse:
 
     # Diverse synthetic telemetry scenarios spanning CRITICAL, HIGH, MEDIUM, and LOW surcharge conditions
     telemetry_scenarios = [
-        {"water_level_cm": 225.0, "rise_rate_cm_per_15min": 24.0, "rainfall_mm_per_hr": 85.0,
-         "cumulative_rain_6hr_mm": 210.0, "cumulative_rain_24hr_mm": 360.0, "pipe_diameter_mm": 400.0,
-         "pipe_slope": 0.005, "elevation_m": 2.0, "month": 6, "pipe_material": "Concrete"},
-        {"water_level_cm": 185.0, "rise_rate_cm_per_15min": 18.0, "rainfall_mm_per_hr": 65.0,
-         "cumulative_rain_6hr_mm": 150.0, "cumulative_rain_24hr_mm": 260.0, "pipe_diameter_mm": 450.0,
-         "pipe_slope": 0.008, "elevation_m": 5.0, "month": 6, "pipe_material": "Cast Iron"},
-        {"water_level_cm": 145.0, "rise_rate_cm_per_15min": 14.0, "rainfall_mm_per_hr": 45.0,
-         "cumulative_rain_6hr_mm": 110.0, "cumulative_rain_24hr_mm": 190.0, "pipe_diameter_mm": 600.0,
-         "pipe_slope": 0.012, "elevation_m": 9.0, "month": 6, "pipe_material": "Concrete"},
-        {"water_level_cm": 92.0, "rise_rate_cm_per_15min": 8.5, "rainfall_mm_per_hr": 35.0,
-         "cumulative_rain_6hr_mm": 70.0, "cumulative_rain_24hr_mm": 150.0, "pipe_diameter_mm": 600.0,
-         "pipe_slope": 0.015, "elevation_m": 12.0, "month": 6, "pipe_material": "Concrete"},
-        {"water_level_cm": 50.0, "rise_rate_cm_per_15min": 2.0, "rainfall_mm_per_hr": 10.0,
-         "cumulative_rain_6hr_mm": 20.0, "cumulative_rain_24hr_mm": 40.0, "pipe_diameter_mm": 600.0,
-         "pipe_slope": 0.01, "elevation_m": 18.0, "month": 6, "pipe_material": "PVC"},
-        {"water_level_cm": 20.0, "rise_rate_cm_per_15min": 0.0, "rainfall_mm_per_hr": 0.0,
-         "cumulative_rain_6hr_mm": 0.0, "cumulative_rain_24hr_mm": 0.0, "pipe_diameter_mm": 600.0,
-         "pipe_slope": 0.02, "elevation_m": 22.0, "month": 6, "pipe_material": "Concrete"},
+        {
+            "water_level_cm": 225.0,
+            "rise_rate_cm_per_15min": 24.0,
+            "rainfall_mm_per_hr": 85.0,
+            "cumulative_rain_6hr_mm": 210.0,
+            "cumulative_rain_24hr_mm": 360.0,
+            "pipe_diameter_mm": 400.0,
+            "pipe_slope": 0.005,
+            "elevation_m": 2.0,
+            "month": 6,
+            "pipe_material": "Concrete",
+        },
+        {
+            "water_level_cm": 185.0,
+            "rise_rate_cm_per_15min": 18.0,
+            "rainfall_mm_per_hr": 65.0,
+            "cumulative_rain_6hr_mm": 150.0,
+            "cumulative_rain_24hr_mm": 260.0,
+            "pipe_diameter_mm": 450.0,
+            "pipe_slope": 0.008,
+            "elevation_m": 5.0,
+            "month": 6,
+            "pipe_material": "Cast Iron",
+        },
+        {
+            "water_level_cm": 145.0,
+            "rise_rate_cm_per_15min": 14.0,
+            "rainfall_mm_per_hr": 45.0,
+            "cumulative_rain_6hr_mm": 110.0,
+            "cumulative_rain_24hr_mm": 190.0,
+            "pipe_diameter_mm": 600.0,
+            "pipe_slope": 0.012,
+            "elevation_m": 9.0,
+            "month": 6,
+            "pipe_material": "Concrete",
+        },
+        {
+            "water_level_cm": 92.0,
+            "rise_rate_cm_per_15min": 8.5,
+            "rainfall_mm_per_hr": 35.0,
+            "cumulative_rain_6hr_mm": 70.0,
+            "cumulative_rain_24hr_mm": 150.0,
+            "pipe_diameter_mm": 600.0,
+            "pipe_slope": 0.015,
+            "elevation_m": 12.0,
+            "month": 6,
+            "pipe_material": "Concrete",
+        },
+        {
+            "water_level_cm": 50.0,
+            "rise_rate_cm_per_15min": 2.0,
+            "rainfall_mm_per_hr": 10.0,
+            "cumulative_rain_6hr_mm": 20.0,
+            "cumulative_rain_24hr_mm": 40.0,
+            "pipe_diameter_mm": 600.0,
+            "pipe_slope": 0.01,
+            "elevation_m": 18.0,
+            "month": 6,
+            "pipe_material": "PVC",
+        },
+        {
+            "water_level_cm": 20.0,
+            "rise_rate_cm_per_15min": 0.0,
+            "rainfall_mm_per_hr": 0.0,
+            "cumulative_rain_6hr_mm": 0.0,
+            "cumulative_rain_24hr_mm": 0.0,
+            "pipe_diameter_mm": 600.0,
+            "pipe_slope": 0.02,
+            "elevation_m": 22.0,
+            "month": 6,
+            "pipe_material": "Concrete",
+        },
     ]
 
     site_inputs = []
     for idx, row in enumerate(sample_images):
         site_id = f"SITE_CATCH_{idx+1:03d}"
-        tel = telemetry_scenarios[min(idx // 2 if idx < 4 else (idx - 1) % len(telemetry_scenarios), len(telemetry_scenarios) - 1)]
+        tel = telemetry_scenarios[
+            min(
+                idx // 2 if idx < 4 else (idx - 1) % len(telemetry_scenarios),
+                len(telemetry_scenarios) - 1,
+            )
+        ]
         if idx == 0:
             tel = telemetry_scenarios[0]
         elif idx == 1:
@@ -116,7 +199,9 @@ def get_demo_risk() -> DemoRiskResponse:
         p15, p30 = overflow_pred.predict_proba(tel)
         # Ensure representative rainfall spread across catchments (monsoon peak to light drizzle)
         rain_multipliers = [4.8, 3.2, 2.2, 1.8, 1.5, 1.2, 1.0, 0.7, 0.4, 0.2]
-        site_rain = round(predicted_rain_mm * rain_multipliers[idx % len(rain_multipliers)], 1)
+        site_rain = round(
+            predicted_rain_mm * rain_multipliers[idx % len(rain_multipliers)], 1
+        )
 
         site_inputs.append(
             SiteInput(

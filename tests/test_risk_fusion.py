@@ -2,20 +2,19 @@
 Unit and integration tests for FloodSentinel Risk Fusion and Prioritization Module.
 """
 
-import pytest
 import numpy as np
+import pytest
 
+from src.floodsentinel.risk.overflow_predictor import OverflowPredictor
+from src.floodsentinel.risk.rainfall_normalizer import RainfallNormalizer
+from src.floodsentinel.risk.risk_fusion import RiskFusionEngine
+from src.floodsentinel.risk.risk_ranker import rank_sites, to_dataframe
 from src.floodsentinel.risk.schemas import (
     FusionWeights,
     RiskLevel,
     RiskThresholds,
-    SiteInput,
     SiteRiskResult,
 )
-from src.floodsentinel.risk.rainfall_normalizer import RainfallNormalizer
-from src.floodsentinel.risk.overflow_predictor import OverflowPredictor
-from src.floodsentinel.risk.risk_fusion import RiskFusionEngine
-from src.floodsentinel.risk.risk_ranker import rank_sites, to_dataframe
 
 
 class TestBlockageNormalization:
@@ -115,7 +114,9 @@ class TestWeightsAndThresholds:
         assert pytest.approx(w_vuln["blockage"], rel=1e-4) == 0.4 / 1.2
 
     def test_risk_levels(self):
-        thresholds = RiskThresholds(low_cutoff=0.30, medium_cutoff=0.60, high_cutoff=0.80)
+        thresholds = RiskThresholds(
+            low_cutoff=0.30, medium_cutoff=0.60, high_cutoff=0.80
+        )
         assert thresholds.get_level(0.15) == RiskLevel.LOW
         assert thresholds.get_level(0.45) == RiskLevel.MEDIUM
         assert thresholds.get_level(0.70) == RiskLevel.HIGH
@@ -137,7 +138,12 @@ class TestSiteEvaluationAndRanking:
         res = engine.evaluate_site(site_data)
         assert isinstance(res, SiteRiskResult)
         assert 0.0 <= res.risk_score <= 1.0
-        assert res.risk_level in [RiskLevel.LOW, RiskLevel.MEDIUM, RiskLevel.HIGH, RiskLevel.CRITICAL]
+        assert res.risk_level in [
+            RiskLevel.LOW,
+            RiskLevel.MEDIUM,
+            RiskLevel.HIGH,
+            RiskLevel.CRITICAL,
+        ]
         assert not res.vulnerability_available
         assert res.vulnerability_score is None
         assert len(res.explanation) > 0
@@ -146,9 +152,24 @@ class TestSiteEvaluationAndRanking:
     def test_ranking_order(self):
         engine = RiskFusionEngine()
         records = [
-            {"site_id": "LOW_SITE", "occlusion_percentage": 5.0, "overflow_probability_15min": 0.05, "rainfall_prediction_mm": 10.0},
-            {"site_id": "CRITICAL_SITE", "occlusion_percentage": 90.0, "overflow_probability_15min": 0.95, "rainfall_prediction_mm": 400.0},
-            {"site_id": "MEDIUM_SITE", "occlusion_percentage": 40.0, "overflow_probability_15min": 0.40, "rainfall_prediction_mm": 80.0},
+            {
+                "site_id": "LOW_SITE",
+                "occlusion_percentage": 5.0,
+                "overflow_probability_15min": 0.05,
+                "rainfall_prediction_mm": 10.0,
+            },
+            {
+                "site_id": "CRITICAL_SITE",
+                "occlusion_percentage": 90.0,
+                "overflow_probability_15min": 0.95,
+                "rainfall_prediction_mm": 400.0,
+            },
+            {
+                "site_id": "MEDIUM_SITE",
+                "occlusion_percentage": 40.0,
+                "overflow_probability_15min": 0.40,
+                "rainfall_prediction_mm": 80.0,
+            },
         ]
         ranked = rank_sites(records, engine=engine)
         assert len(ranked) == 3
@@ -162,8 +183,18 @@ class TestSiteEvaluationAndRanking:
 
     def test_dataframe_conversion(self):
         records = [
-            {"site_id": "S1", "occlusion_percentage": 20.0, "overflow_probability_15min": 0.1, "rainfall_prediction_mm": 15.0},
-            {"site_id": "S2", "occlusion_percentage": 80.0, "overflow_probability_15min": 0.9, "rainfall_prediction_mm": 200.0},
+            {
+                "site_id": "S1",
+                "occlusion_percentage": 20.0,
+                "overflow_probability_15min": 0.1,
+                "rainfall_prediction_mm": 15.0,
+            },
+            {
+                "site_id": "S2",
+                "occlusion_percentage": 80.0,
+                "overflow_probability_15min": 0.9,
+                "rainfall_prediction_mm": 200.0,
+            },
         ]
         ranked = rank_sites(records)
         df = to_dataframe(ranked)
@@ -262,7 +293,9 @@ class TestMissingModalitiesAndRegression:
             "rainfall_prediction_mm": None,
             "vulnerability_score": None,
         }
-        with pytest.raises(ValueError, match="no available sensor, visual, or meteorological data"):
+        with pytest.raises(
+            ValueError, match="no available sensor, visual, or meteorological data"
+        ):
             engine.evaluate_site(site_data)
 
     def test_risk_scores_always_finite_in_range(self):
@@ -270,12 +303,13 @@ class TestMissingModalitiesAndRegression:
         for occ in [0.0, 50.0, 100.0]:
             for p15 in [0.0, 0.5, 1.0]:
                 for rain in [0.0, 100.0, 1000.0]:
-                    res = engine.evaluate_site({
-                        "site_id": "FINITE_TEST",
-                        "occlusion_percentage": occ,
-                        "overflow_probability_15min": p15,
-                        "rainfall_prediction_mm": rain,
-                    })
+                    res = engine.evaluate_site(
+                        {
+                            "site_id": "FINITE_TEST",
+                            "occlusion_percentage": occ,
+                            "overflow_probability_15min": p15,
+                            "rainfall_prediction_mm": rain,
+                        }
+                    )
                     assert np.isfinite(res.risk_score)
                     assert 0.0 <= res.risk_score <= 1.0
-

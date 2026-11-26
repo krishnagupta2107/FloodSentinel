@@ -5,9 +5,12 @@ meteorological rainfall forecasts, and optional site vulnerability into
 a unified, calibrated 0.0 to 1.0 flood risk score.
 """
 
-from typing import Any, Dict, Optional, Union
+from typing import Any
+
 import numpy as np
 
+from src.floodsentinel.risk.overflow_predictor import OverflowPredictor
+from src.floodsentinel.risk.rainfall_normalizer import RainfallNormalizer
 from src.floodsentinel.risk.schemas import (
     FusionWeights,
     RiskLevel,
@@ -15,8 +18,6 @@ from src.floodsentinel.risk.schemas import (
     SiteInput,
     SiteRiskResult,
 )
-from src.floodsentinel.risk.rainfall_normalizer import RainfallNormalizer
-from src.floodsentinel.risk.overflow_predictor import OverflowPredictor
 
 
 class RiskFusionEngine:
@@ -27,17 +28,17 @@ class RiskFusionEngine:
 
     def __init__(
         self,
-        weights: Optional[FusionWeights] = None,
-        thresholds: Optional[RiskThresholds] = None,
-        rainfall_normalizer: Optional[RainfallNormalizer] = None,
-        overflow_predictor: Optional[OverflowPredictor] = None,
+        weights: FusionWeights | None = None,
+        thresholds: RiskThresholds | None = None,
+        rainfall_normalizer: RainfallNormalizer | None = None,
+        overflow_predictor: OverflowPredictor | None = None,
     ):
         self.weights = weights or FusionWeights()
         self.thresholds = thresholds or RiskThresholds()
         self.rainfall_normalizer = rainfall_normalizer or RainfallNormalizer()
         self.overflow_predictor = overflow_predictor
 
-    def normalize_blockage(self, occlusion_percentage: Optional[float]) -> float:
+    def normalize_blockage(self, occlusion_percentage: float | None) -> float:
         """
         Normalizes CCTV grate occlusion percentage (0-100%) to [0.0, 1.0].
         """
@@ -54,8 +55,8 @@ class RiskFusionEngine:
 
     def compute_overflow_score(
         self,
-        p15: Optional[float],
-        p30: Optional[float],
+        p15: float | None,
+        p30: float | None,
     ) -> float:
         """
         Computes the combined overflow risk score from 15-min and 30-min probabilities.
@@ -66,9 +67,13 @@ class RiskFusionEngine:
         p15_val = float(p15) if p15 is not None else None
         p30_val = float(p30) if p30 is not None else None
 
-        if p15_val is not None and (p15_val < 0.0 or p15_val > 1.0 or np.isnan(p15_val)):
+        if p15_val is not None and (
+            p15_val < 0.0 or p15_val > 1.0 or np.isnan(p15_val)
+        ):
             raise ValueError(f"p15 must be in [0.0, 1.0], got {p15_val}")
-        if p30_val is not None and (p30_val < 0.0 or p30_val > 1.0 or np.isnan(p30_val)):
+        if p30_val is not None and (
+            p30_val < 0.0 or p30_val > 1.0 or np.isnan(p30_val)
+        ):
             raise ValueError(f"p30 must be in [0.0, 1.0], got {p30_val}")
 
         if p15_val is not None and p30_val is not None:
@@ -83,13 +88,13 @@ class RiskFusionEngine:
 
         return float(np.clip(score, 0.0, 1.0))
 
-    def compute_rainfall_score(self, rainfall_mm: Optional[float]) -> float:
+    def compute_rainfall_score(self, rainfall_mm: float | None) -> float:
         """
         Transforms forecasted rainfall in mm to a normalized risk score [0.0, 1.0].
         """
         return self.rainfall_normalizer.normalize(rainfall_mm)
 
-    def normalize_vulnerability(self, vulnerability: Optional[float]) -> Optional[float]:
+    def normalize_vulnerability(self, vulnerability: float | None) -> float | None:
         """
         Validates and clamps optional vulnerability score to [0.0, 1.0].
         """
@@ -110,9 +115,9 @@ class RiskFusionEngine:
         risk_score: float,
         risk_level: RiskLevel,
         dominant_factor: str,
-        scores: Dict[str, float],
-        weights: Dict[str, float],
-        raw_inputs: Dict[str, Any],
+        scores: dict[str, float],
+        weights: dict[str, float],
+        raw_inputs: dict[str, Any],
     ) -> str:
         """
         Generates an intuitive, actionable natural-language summary.
@@ -133,7 +138,9 @@ class RiskFusionEngine:
         if p15 is not None or p30 is not None:
             p15_str = f"{p15*100:.0f}%" if p15 is not None else "N/A"
             p30_str = f"{p30*100:.0f}%" if p30 is not None else "N/A"
-            evidence.append(f"Sensor overflow probability: 15min={p15_str}, 30min={p30_str}")
+            evidence.append(
+                f"Sensor overflow probability: 15min={p15_str}, 30min={p30_str}"
+            )
 
         rain = raw_inputs.get("rainfall_prediction_mm")
         if rain is not None:
@@ -146,7 +153,7 @@ class RiskFusionEngine:
 
     def evaluate_site(
         self,
-        site_data: Union[SiteInput, Dict[str, Any]],
+        site_data: SiteInput | dict[str, Any],
     ) -> SiteRiskResult:
         """
         Evaluates a single drainage site and returns its fused risk profile.
@@ -159,8 +166,14 @@ class RiskFusionEngine:
         # If telemetry metadata is provided and probabilities are not, use overflow predictor
         p15 = site_input.overflow_probability_15min
         p30 = site_input.overflow_probability_30min
-        if (p15 is None or p30 is None) and "telemetry" in site_input.metadata and self.overflow_predictor:
-            tel_p15, tel_p30 = self.overflow_predictor.predict_proba(site_input.metadata["telemetry"])
+        if (
+            (p15 is None or p30 is None)
+            and "telemetry" in site_input.metadata
+            and self.overflow_predictor
+        ):
+            tel_p15, tel_p30 = self.overflow_predictor.predict_proba(
+                site_input.metadata["telemetry"]
+            )
             p15 = p15 if p15 is not None else tel_p15
             p30 = p30 if p30 is not None else tel_p30
 
@@ -168,7 +181,9 @@ class RiskFusionEngine:
         has_blockage = site_input.occlusion_percentage is not None
         has_overflow = p15 is not None or p30 is not None
         has_rainfall = site_input.rainfall_prediction_mm is not None
-        vulnerability_score = self.normalize_vulnerability(site_input.vulnerability_score)
+        vulnerability_score = self.normalize_vulnerability(
+            site_input.vulnerability_score
+        )
         has_vulnerability = vulnerability_score is not None
 
         available_modalities = set()
@@ -211,9 +226,7 @@ class RiskFusionEngine:
         risk_level = self.thresholds.get_level(risk_score)
 
         # Factor contributions & dominant factor determination
-        contributions = {
-            k: active_weights[k] * scores[k] for k in active_weights
-        }
+        contributions = {k: active_weights[k] * scores[k] for k in active_weights}
         max_contrib_key = max(contributions, key=lambda k: contributions[k])
 
         factor_labels = {
@@ -222,7 +235,9 @@ class RiskFusionEngine:
             "rainfall": "Forecasted Rainfall Intensity",
             "vulnerability": "Site Physical & Urban Vulnerability",
         }
-        dominant_factor = factor_labels.get(max_contrib_key, max_contrib_key.capitalize())
+        dominant_factor = factor_labels.get(
+            max_contrib_key, max_contrib_key.capitalize()
+        )
 
         raw_inputs = {
             "occlusion_percentage": site_input.occlusion_percentage,

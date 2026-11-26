@@ -4,7 +4,7 @@ Dependency management and singleton ML model instances for FastAPI.
 
 import logging
 import os
-from typing import Any, Dict, Optional
+from typing import Any
 
 from api.config import settings
 from src.floodsentinel.models.rainfall_predictor import RainfallPredictor
@@ -16,10 +16,10 @@ from src.floodsentinel.risk.schemas import FusionWeights
 logger = logging.getLogger("floodsentinel.api")
 
 # Singleton cache
-_rainfall_predictor: Optional[RainfallPredictor] = None
-_overflow_predictor: Optional[OverflowPredictor] = None
-_rainfall_normalizer: Optional[RainfallNormalizer] = None
-_yolo_model: Optional[Any] = None
+_rainfall_predictor: RainfallPredictor | None = None
+_overflow_predictor: OverflowPredictor | None = None
+_rainfall_normalizer: RainfallNormalizer | None = None
+_yolo_model: Any | None = None
 
 
 def get_yolo_model() -> Any:
@@ -63,7 +63,7 @@ def get_rainfall_normalizer() -> RainfallNormalizer:
     return _rainfall_normalizer
 
 
-def get_fusion_engine(weights: Optional[FusionWeights] = None) -> RiskFusionEngine:
+def get_fusion_engine(weights: FusionWeights | None = None) -> RiskFusionEngine:
     """Returns a RiskFusionEngine instance with injected predictors."""
     overflow_pred = get_overflow_predictor()
     rain_norm = get_rainfall_normalizer()
@@ -74,25 +74,25 @@ def get_fusion_engine(weights: Optional[FusionWeights] = None) -> RiskFusionEngi
     )
 
 
-def check_models_health() -> Dict[str, bool]:
+def check_models_health() -> dict[str, bool]:
     """Checks the readiness of all core ML models."""
     status = {"blockage": False, "rainfall": False, "overflow": False, "fusion": False}
     try:
         get_yolo_model()
         status["blockage"] = True
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.error("YOLOv8 blockage model health check failed: %s", e)
 
     try:
         get_rainfall_predictor()
         status["rainfall"] = True
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.error("RainfallPredictor health check failed: %s", e)
 
     try:
         get_overflow_predictor()
         status["overflow"] = True
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.error("OverflowPredictor health check failed: %s", e)
 
     if status["overflow"]:

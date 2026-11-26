@@ -1,6 +1,3 @@
-
-
-
 """
 Demo script for FloodSentinel Unified Risk Fusion and Site Prioritization.
 Synthesizes:
@@ -14,22 +11,23 @@ Saves ranked results to evaluation/fused_risk_rankings.csv.
 
 import os
 import sys
+
 import pandas as pd
-import numpy as np
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../"))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+from src.floodsentinel.models.rainfall_predictor import RainfallPredictor
 from src.floodsentinel.risk import (
-    RiskFusionEngine,
     FusionWeights,
     OverflowPredictor,
     RainfallNormalizer,
+    RiskFusionEngine,
     rank_sites,
     to_dataframe,
 )
-from src.floodsentinel.models.rainfall_predictor import RainfallPredictor
+
 OCCLUSION_CSV = os.path.join(BASE_DIR, "runs", "detect", "occlusion_results.csv")
 OUTPUT_DIR = os.path.join(BASE_DIR, "evaluation")
 OUTPUT_CSV = os.path.join(OUTPUT_DIR, "fused_risk_rankings.csv")
@@ -67,9 +65,22 @@ def main():
     sample_images = occlusion_df.head(10).to_dict(orient="records")
 
     # Example meteorological rainfall lookback (12 historical months)
-    sample_rainfall_lookback = [12.0, 18.5, 45.0, 120.0, 310.0, 480.0, 520.0, 450.0, 280.0, 110.0, 35.0, 15.0]
+    sample_rainfall_lookback = [
+        12.0,
+        18.5,
+        45.0,
+        120.0,
+        310.0,
+        480.0,
+        520.0,
+        450.0,
+        280.0,
+        110.0,
+        35.0,
+        15.0,
+    ]
     subdivision = "ANDAMAN & NICOBAR ISLANDS"
-    
+
     # Compute real rainfall forecast
     rain_result = rainfall_pred.predict(
         previous_12_months=sample_rainfall_lookback,
@@ -82,21 +93,57 @@ def main():
     # Realistic simulated sensor telemetry conditions for urban drainage catchments
     telemetry_scenarios = [
         # Critical surge scenario
-        {"water_level_cm": 92.0, "rise_rate_cm_per_15min": 8.5, "rainfall_mm_per_hr": 35.0,
-         "cumulative_rain_6hr_mm": 70.0, "cumulative_rain_24hr_mm": 150.0, "pipe_diameter_mm": 600.0,
-         "pipe_slope": 0.015, "elevation_m": 12.0, "month": 6, "pipe_material": "Concrete"},
+        {
+            "water_level_cm": 92.0,
+            "rise_rate_cm_per_15min": 8.5,
+            "rainfall_mm_per_hr": 35.0,
+            "cumulative_rain_6hr_mm": 70.0,
+            "cumulative_rain_24hr_mm": 150.0,
+            "pipe_diameter_mm": 600.0,
+            "pipe_slope": 0.015,
+            "elevation_m": 12.0,
+            "month": 6,
+            "pipe_material": "Concrete",
+        },
         # High rising level scenario
-        {"water_level_cm": 75.0, "rise_rate_cm_per_15min": 5.0, "rainfall_mm_per_hr": 22.0,
-         "cumulative_rain_6hr_mm": 45.0, "cumulative_rain_24hr_mm": 90.0, "pipe_diameter_mm": 800.0,
-         "pipe_slope": 0.02, "elevation_m": 15.0, "month": 6, "pipe_material": "Cast Iron"},
+        {
+            "water_level_cm": 75.0,
+            "rise_rate_cm_per_15min": 5.0,
+            "rainfall_mm_per_hr": 22.0,
+            "cumulative_rain_6hr_mm": 45.0,
+            "cumulative_rain_24hr_mm": 90.0,
+            "pipe_diameter_mm": 800.0,
+            "pipe_slope": 0.02,
+            "elevation_m": 15.0,
+            "month": 6,
+            "pipe_material": "Cast Iron",
+        },
         # Moderate flow scenario
-        {"water_level_cm": 50.0, "rise_rate_cm_per_15min": 2.0, "rainfall_mm_per_hr": 10.0,
-         "cumulative_rain_6hr_mm": 20.0, "cumulative_rain_24hr_mm": 40.0, "pipe_diameter_mm": 600.0,
-         "pipe_slope": 0.01, "elevation_m": 18.0, "month": 6, "pipe_material": "PVC"},
+        {
+            "water_level_cm": 50.0,
+            "rise_rate_cm_per_15min": 2.0,
+            "rainfall_mm_per_hr": 10.0,
+            "cumulative_rain_6hr_mm": 20.0,
+            "cumulative_rain_24hr_mm": 40.0,
+            "pipe_diameter_mm": 600.0,
+            "pipe_slope": 0.01,
+            "elevation_m": 18.0,
+            "month": 6,
+            "pipe_material": "PVC",
+        },
         # Normal dry scenario
-        {"water_level_cm": 20.0, "rise_rate_cm_per_15min": 0.0, "rainfall_mm_per_hr": 0.0,
-         "cumulative_rain_6hr_mm": 0.0, "cumulative_rain_24hr_mm": 0.0, "pipe_diameter_mm": 600.0,
-         "pipe_slope": 0.02, "elevation_m": 22.0, "month": 6, "pipe_material": "Concrete"},
+        {
+            "water_level_cm": 20.0,
+            "rise_rate_cm_per_15min": 0.0,
+            "rainfall_mm_per_hr": 0.0,
+            "cumulative_rain_6hr_mm": 0.0,
+            "cumulative_rain_24hr_mm": 0.0,
+            "pipe_diameter_mm": 600.0,
+            "pipe_slope": 0.02,
+            "elevation_m": 22.0,
+            "month": 6,
+            "pipe_material": "Concrete",
+        },
     ]
 
     site_records = []
@@ -104,20 +151,22 @@ def main():
         site_id = f"SITE_CATCH_{idx+1:03d}"
         tel = telemetry_scenarios[idx % len(telemetry_scenarios)]
         p15, p30 = overflow_pred.predict_proba(tel)
-        
+
         # Vary rainfall slightly per catchment topography
         site_rain = round(predicted_rain_mm * (0.85 + 0.03 * idx), 1)
 
-        site_records.append({
-            "site_id": site_id,
-            "image_name": row["image_name"],
-            "occlusion_percentage": float(row["occlusion_percentage"]),
-            "overflow_probability_15min": p15,
-            "overflow_probability_30min": p30,
-            "rainfall_prediction_mm": site_rain,
-            "vulnerability_score": None,  # Explicitly marked unavailable
-            "metadata": {"subdivision": subdivision, "telemetry": tel},
-        })
+        site_records.append(
+            {
+                "site_id": site_id,
+                "image_name": row["image_name"],
+                "occlusion_percentage": float(row["occlusion_percentage"]),
+                "overflow_probability_15min": p15,
+                "overflow_probability_30min": p30,
+                "rainfall_prediction_mm": site_rain,
+                "vulnerability_score": None,  # Explicitly marked unavailable
+                "metadata": {"subdivision": subdivision, "telemetry": tel},
+            }
+        )
 
     # 3. Execute Site Ranking and Prioritization
     print("\n[3/4] Running multi-criteria risk fusion and ranking...")
@@ -129,7 +178,9 @@ def main():
     print(f"  -> Saved ranked results to: {OUTPUT_CSV}")
 
     print("\n" + "=" * 105)
-    print(f"{'Rank':<5} | {'Site ID':<15} | {'Risk Score':<11} | {'Level':<9} | {'Blockage':<9} | {'Overflow':<9} | {'Rainfall':<9} | {'Dominant Factor'}")
+    print(
+        f"{'Rank':<5} | {'Site ID':<15} | {'Risk Score':<11} | {'Level':<9} | {'Blockage':<9} | {'Overflow':<9} | {'Rainfall':<9} | {'Dominant Factor'}"
+    )
     print("-" * 105)
     for r in ranked_results:
         print(
@@ -150,7 +201,9 @@ def main():
     print(f"  {top_site.explanation}")
     print("  Factor breakdown:")
     for k, v in top_site.factor_breakdown.items():
-        print(f"    - {k:<12}: raw={v['raw_score']:.3f}, weight={v['weight']:.2f}, contribution={v['weighted_contribution']:.4f} ({v['percentage_share']}%)")
+        print(
+            f"    - {k:<12}: raw={v['raw_score']:.3f}, weight={v['weight']:.2f}, contribution={v['weighted_contribution']:.4f} ({v['percentage_share']}%)"
+        )
 
 
 if __name__ == "__main__":

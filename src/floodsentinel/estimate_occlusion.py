@@ -1,7 +1,7 @@
 import base64
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 try:
     from ultralytics import YOLO
@@ -26,7 +26,7 @@ def _classify_blockage_severity(occlusion_pct: float) -> str:
     return "Low"
 
 
-def _compute_occlusion_from_result(result: Any, names: Dict[int, str]):
+def _compute_occlusion_from_result(result: Any, names: dict[int, str]):
     """Compute occlusion percentage and extract structured detections from a YOLO result."""
     img_h, img_w = result.orig_shape
     boxes = result.boxes
@@ -38,7 +38,7 @@ def _compute_occlusion_from_result(result: Any, names: Dict[int, str]):
     min_y = img_h
     max_x = 0
     max_y = 0
-    detections: List[Dict[str, Any]] = []
+    detections: list[dict[str, Any]] = []
 
     for box in boxes:
         x1, y1, x2, y2 = map(int, box.xyxy[0])
@@ -55,16 +55,20 @@ def _compute_occlusion_from_result(result: Any, names: Dict[int, str]):
         class_id = int(box.cls[0])
         class_name = names.get(class_id, str(class_id))
         conf_val = float(box.conf[0]) if getattr(box, "conf", None) is not None else 1.0
-        detections.append({
-            "class_id": class_id,
-            "class_name": class_name,
-            "confidence": round(conf_val, 4),
-            "bbox": [x1_c, y1_c, x2_c, y2_c],
-        })
+        detections.append(
+            {
+                "class_id": class_id,
+                "class_name": class_name,
+                "confidence": round(conf_val, 4),
+                "bbox": [x1_c, y1_c, x2_c, y2_c],
+            }
+        )
 
     grate_w = max_x - min_x
     grate_h = max_y - min_y
-    grate_area = (img_w * img_h) if (grate_w <= 0 or grate_h <= 0) else (grate_w * grate_h)
+    grate_area = (
+        (img_w * img_h) if (grate_w <= 0 or grate_h <= 0) else (grate_w * grate_h)
+    )
     grate_box = [min_x, min_y, max_x, max_y]
 
     mask = np.zeros((img_h, img_w), dtype=np.uint8)
@@ -96,7 +100,9 @@ def calculate_occlusion(image_path, model=None, model_path=None, conf=0.25):
         if model_path is None:
             raise ValueError("Either model or model_path must be provided")
         if YOLO is None:
-            raise ImportError("ultralytics package is required to load a YOLO model from file")
+            raise ImportError(
+                "ultralytics package is required to load a YOLO model from file"
+            )
         model = YOLO(model_path)
 
     results = model(image_path, conf=conf, verbose=False)
@@ -111,10 +117,10 @@ def calculate_occlusion(image_path, model=None, model_path=None, conf=0.25):
 def detect_blockage(
     image_source: Any,
     model: Any = None,
-    model_path: Optional[str] = None,
+    model_path: str | None = None,
     conf: float = 0.25,
     include_annotated_image: bool = True,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Runs YOLOv8 inference on an image path or numpy/PIL image and returns
     structured occlusion metrics, detections, and optional annotated base64 JPEG.
@@ -123,7 +129,9 @@ def detect_blockage(
         if model_path is None:
             raise ValueError("Either model or model_path must be provided")
         if YOLO is None:
-            raise ImportError("ultralytics package is required to load a YOLO model from file")
+            raise ImportError(
+                "ultralytics package is required to load a YOLO model from file"
+            )
         model = YOLO(model_path)
 
     results = model(image_source, conf=conf, verbose=False)
@@ -134,14 +142,14 @@ def detect_blockage(
         pct_rounded = round(pct, 2)
         blockage_score = round(min(max(pct / 100.0, 0.0), 1.0), 4)
 
-        annotated_b64: Optional[str] = None
+        annotated_b64: str | None = None
         if include_annotated_image and cv2 is not None:
             try:
                 plotted = result.plot()
                 ok, buf = cv2.imencode(".jpg", plotted)
                 if ok:
                     annotated_b64 = base64.b64encode(buf.tobytes()).decode("ascii")
-            except Exception:
+            except (RuntimeError, ValueError, TypeError, OSError):
                 annotated_b64 = None
 
         return {
@@ -175,8 +183,18 @@ if __name__ == "__main__":
     img_path = sys.argv[1]
     workspace_dir = Path(__file__).resolve().parent.parent.parent
     candidate_paths = [
-        workspace_dir / "runs" / "detect" / "flood_sentinels_optimized_m-4" / "weights" / "best.pt",
-        workspace_dir / "runs" / "detect" / "flood_sentinels_v3" / "weights" / "best.pt",
+        workspace_dir
+        / "runs"
+        / "detect"
+        / "flood_sentinels_optimized_m-4"
+        / "weights"
+        / "best.pt",
+        workspace_dir
+        / "runs"
+        / "detect"
+        / "flood_sentinels_v3"
+        / "weights"
+        / "best.pt",
     ]
     model_path = next((p for p in candidate_paths if p.exists()), candidate_paths[-1])
 

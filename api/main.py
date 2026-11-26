@@ -3,19 +3,20 @@ Main FastAPI application entrypoint for FloodSentinel.
 """
 
 import logging
+
 from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.exceptions import RequestValidationError
 
 from api.config import settings
-from api.routes.health import router as health_router
-from api.routes.blockage import router as blockage_router
-from api.routes.rainfall import router as rainfall_router
-from api.routes.overflow import router as overflow_router
 from api.routes.alerts import router as alerts_router
-from api.routes.pipeline import router as pipeline_router
+from api.routes.blockage import router as blockage_router
 from api.routes.demo import router as demo_router
+from api.routes.health import router as health_router
+from api.routes.overflow import router as overflow_router
+from api.routes.pipeline import router as pipeline_router
+from api.routes.rainfall import router as rainfall_router
 
 # Configure logging
 logging.basicConfig(
@@ -53,11 +54,13 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     errors = []
     for err in exc.errors():
         field_loc = " -> ".join(str(loc) for loc in err.get("loc", []))
-        errors.append({
-            "field": field_loc,
-            "message": err.get("msg", "Invalid value"),
-            "type": err.get("type", "value_error"),
-        })
+        errors.append(
+            {
+                "field": field_loc,
+                "message": err.get("msg", "Invalid value"),
+                "type": err.get("type", "value_error"),
+            }
+        )
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         content={
@@ -102,4 +105,5 @@ app.include_router(demo_router, prefix=settings.api_prefix)
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run("api.main:app", host=settings.host, port=settings.port, reload=True)

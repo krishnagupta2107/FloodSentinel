@@ -3,12 +3,13 @@ Meteorological rainfall prediction endpoints.
 """
 
 from fastapi import APIRouter, HTTPException, status
+
+from api.dependencies import get_rainfall_predictor
 from api.schemas.api_models import (
     RainfallPredictRequest,
     RainfallPredictResponse,
     SubdivisionsResponse,
 )
-from api.dependencies import get_rainfall_predictor
 
 router = APIRouter(tags=["Rainfall Forecasting"])
 
@@ -48,7 +49,7 @@ def predict_rainfall(request: RainfallPredictRequest) -> RainfallPredictResponse
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(e),
         )
-    except Exception:
+    except Exception:  # noqa: BLE001
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to execute rainfall forecasting model.",

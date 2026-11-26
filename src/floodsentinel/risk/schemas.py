@@ -4,7 +4,7 @@ Risk data schemas, thresholds, weights, and data containers.
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Dict, List, Optional, Union
+from typing import Any
 
 
 class RiskLevel(str, Enum):
@@ -17,6 +17,7 @@ class RiskLevel(str, Enum):
 @dataclass
 class RiskThresholds:
     """Configurable risk level boundaries."""
+
     low_cutoff: float = 0.30
     medium_cutoff: float = 0.60
     high_cutoff: float = 0.80
@@ -36,17 +37,18 @@ class RiskThresholds:
 class FusionWeights:
     """
     Configurable weights for risk fusion.
-    
+
     Default weights:
       - blockage_weight: 0.35 (visual drainage obstruction)
       - overflow_weight: 0.45 (sensor telemetry overflow probability)
       - rainfall_weight: 0.20 (forecasted rainfall intensity/volume)
       - vulnerability_weight: 0.00 (optional physical/population vulnerability)
-      
+
     For the overflow sub-model:
       - overflow_15min_weight: 0.65 (immediate 15-minute lead time)
       - overflow_30min_weight: 0.35 (extended 30-minute lead time)
     """
+
     blockage_weight: float = 0.35
     overflow_weight: float = 0.45
     rainfall_weight: float = 0.20
@@ -78,8 +80,8 @@ class FusionWeights:
     def normalized_weights(
         self,
         has_vulnerability: bool = False,
-        available_modalities: Optional[Any] = None,
-    ) -> Dict[str, float]:
+        available_modalities: Any | None = None,
+    ) -> dict[str, float]:
         """
         Dynamically normalizes active weights so their sum is exactly 1.0.
         Excludes missing modalities and renormalizes remaining active weights.
@@ -94,7 +96,8 @@ class FusionWeights:
 
         if available_modalities is not None:
             raw_weights = {
-                k: v for k, v in candidates.items()
+                k: v
+                for k, v in candidates.items()
                 if k in available_modalities and v > 0.0
             }
         else:
@@ -102,7 +105,9 @@ class FusionWeights:
 
         total = sum(raw_weights.values())
         if total <= 0:
-            raise ValueError("Sum of active weights must be positive. No valid modalities available.")
+            raise ValueError(
+                "Sum of active weights must be positive. No valid modalities available."
+            )
 
         return {k: v / total for k, v in raw_weights.items()}
 
@@ -112,17 +117,18 @@ class SiteInput:
     """
     Common data contract for site risk evaluation.
     """
+
     site_id: str
-    image_name: Optional[str] = None
-    occlusion_percentage: Optional[float] = None
-    overflow_probability_15min: Optional[float] = None
-    overflow_probability_30min: Optional[float] = None
-    rainfall_prediction_mm: Optional[float] = None
-    vulnerability_score: Optional[float] = None
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    image_name: str | None = None
+    occlusion_percentage: float | None = None
+    overflow_probability_15min: float | None = None
+    overflow_probability_30min: float | None = None
+    rainfall_prediction_mm: float | None = None
+    vulnerability_score: float | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "SiteInput":
+    def from_dict(cls, data: dict[str, Any]) -> "SiteInput":
         return cls(
             site_id=str(data.get("site_id", "UNKNOWN")),
             image_name=data.get("image_name"),
@@ -140,22 +146,23 @@ class SiteRiskResult:
     """
     Comprehensive risk scoring and explanation for a drainage site.
     """
+
     site_id: str
     risk_score: float
     risk_level: RiskLevel
     rank: int = 0
-    image_name: Optional[str] = None
+    image_name: str | None = None
     blockage_score: float = 0.0
     overflow_score: float = 0.0
     rainfall_score: float = 0.0
-    vulnerability_score: Optional[float] = None
+    vulnerability_score: float | None = None
     vulnerability_available: bool = False
     dominant_risk_factor: str = ""
     explanation: str = ""
-    factor_breakdown: Dict[str, Any] = field(default_factory=dict)
-    raw_inputs: Dict[str, Any] = field(default_factory=dict)
+    factor_breakdown: dict[str, Any] = field(default_factory=dict)
+    raw_inputs: dict[str, Any] = field(default_factory=dict)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "rank": self.rank,
             "site_id": self.site_id,
