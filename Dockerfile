@@ -9,8 +9,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Install PyTorch CPU first to keep image lightweight and fast to build
-RUN pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu
+# Upgrade pip to avoid wheel metadata mismatch bugs
+RUN pip install --no-cache-dir --upgrade pip
+
+# Install PyTorch CPU using --extra-index-url so PyPI dependencies resolve cleanly
+RUN pip install --no-cache-dir torch torchvision --extra-index-url https://download.pytorch.org/whl/cpu
 
 # Copy requirements and install python dependencies
 COPY requirements.txt .
