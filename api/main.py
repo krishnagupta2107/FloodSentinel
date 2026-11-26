@@ -10,9 +10,11 @@ from fastapi.exceptions import RequestValidationError
 
 from api.config import settings
 from api.routes.health import router as health_router
+from api.routes.blockage import router as blockage_router
 from api.routes.rainfall import router as rainfall_router
 from api.routes.overflow import router as overflow_router
 from api.routes.alerts import router as alerts_router
+from api.routes.pipeline import router as pipeline_router
 from api.routes.demo import router as demo_router
 
 # Configure logging
@@ -27,8 +29,8 @@ app = FastAPI(
     version=settings.app_version,
     description=(
         "FloodSentinel REST API for real-time urban flood risk inference, "
-        "meteorological rainfall forecasting (XGBoost + LSTM), underground drainage "
-        "overflow onset prediction (XGBoost), and multi-modal risk fusion."
+        "YOLOv8 storm drain blockage detection, meteorological rainfall forecasting (XGBoost + LSTM), "
+        "underground drainage overflow onset prediction (XGBoost), and multi-modal risk fusion."
     ),
     docs_url="/docs",
     redoc_url="/redoc",
@@ -57,7 +59,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
             "type": err.get("type", "value_error"),
         })
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         content={
             "error": "Validation Error",
             "message": "The request payload failed validation.",
@@ -76,9 +78,14 @@ def get_root():
         "documentation": "/docs",
         "endpoints": {
             "health": f"{settings.api_prefix}/health",
+            "blockage_detect": f"{settings.api_prefix}/blockage/detect",
+            "blockage_samples": f"{settings.api_prefix}/blockage/samples",
+            "rainfall_subdivisions": f"{settings.api_prefix}/risk/subdivisions",
             "rainfall_predict": f"{settings.api_prefix}/risk/predict",
             "overflow_predict": f"{settings.api_prefix}/risk/overflow",
             "risk_rank": f"{settings.api_prefix}/alerts/rank",
+            "alert_dispatch": f"{settings.api_prefix}/alerts/dispatch",
+            "pipeline_assess": f"{settings.api_prefix}/pipeline/assess",
             "demo_risk": f"{settings.api_prefix}/demo/risk",
         },
     }
@@ -86,9 +93,11 @@ def get_root():
 
 # Include Routers
 app.include_router(health_router, prefix=settings.api_prefix)
+app.include_router(blockage_router, prefix=settings.api_prefix)
 app.include_router(rainfall_router, prefix=settings.api_prefix)
 app.include_router(overflow_router, prefix=settings.api_prefix)
 app.include_router(alerts_router, prefix=settings.api_prefix)
+app.include_router(pipeline_router, prefix=settings.api_prefix)
 app.include_router(demo_router, prefix=settings.api_prefix)
 
 if __name__ == "__main__":

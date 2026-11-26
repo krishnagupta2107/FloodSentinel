@@ -13,6 +13,7 @@ describe('FloodSentinel API Service', () => {
       service: 'floodsentinel-api',
       version: '1.0.0',
       models: {
+        blockage: true,
         rainfall: true,
         overflow: true,
         fusion: true,

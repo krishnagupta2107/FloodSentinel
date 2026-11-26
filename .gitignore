@@ -68,6 +68,7 @@ Thumbs.db
 
 # ── Misc ──────────────────────────────────────
 *.log
+*.db
 .env
 COMMANDS.txt
 .ipynb_checkpoints/

@@ -1,12 +1,28 @@
 """
-Meteorological rainfall prediction endpoint.
+Meteorological rainfall prediction endpoints.
 """
 
 from fastapi import APIRouter, HTTPException, status
-from api.schemas.api_models import RainfallPredictRequest, RainfallPredictResponse
+from api.schemas.api_models import (
+    RainfallPredictRequest,
+    RainfallPredictResponse,
+    SubdivisionsResponse,
+)
 from api.dependencies import get_rainfall_predictor
 
 router = APIRouter(tags=["Rainfall Forecasting"])
+
+
+@router.get(
+    "/risk/subdivisions",
+    response_model=SubdivisionsResponse,
+    summary="List supported meteorological subdivisions",
+    description="Returns the exact list of meteorological subdivision names supported by the XGBoost + LSTM rainfall models.",
+)
+def list_subdivisions() -> SubdivisionsResponse:
+    predictor = get_rainfall_predictor()
+    classes = sorted(str(c) for c in predictor.xgb_subdivision_encoder.classes_)
+    return SubdivisionsResponse(total=len(classes), subdivisions=classes)
 
 
 @router.post(
@@ -29,10 +45,10 @@ def predict_rainfall(request: RainfallPredictRequest) -> RainfallPredictResponse
         )
     except ValueError as e:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(e),
         )
-    except Exception as e:
+    except Exception:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to execute rainfall forecasting model.",

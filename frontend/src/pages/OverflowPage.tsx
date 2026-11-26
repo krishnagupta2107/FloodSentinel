@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Waves, Send } from 'lucide-react';
+import { Send, Waves } from 'lucide-react';
+import { PageHero } from '../components/layout/PageHero';
 import { RadialBarChart, RadialBar, Legend, ResponsiveContainer, Tooltip } from 'recharts';
 import { api } from '../services/api';
 import type { OverflowPredictResponse } from '../types/api';
@@ -65,9 +66,11 @@ export function OverflowPage() {
 
   return (
     <div className="page-scroll fade-in">
-      <div className="section-heading">
-        <span className="hl" /><Waves size={18} /> Overflow Onset Prediction
-      </div>
+      <PageHero
+        kicker="Model 2 · overflow"
+        title="Sense the surcharge early."
+        subtitle="XGBoost classification from pipe telemetry, rainfall, and geometry."
+      />
 
       <div className="grid-2" style={{ alignItems: 'start' }}>
         {/* Form */}

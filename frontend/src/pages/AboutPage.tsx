@@ -1,17 +1,14 @@
 import { ShieldCheck, Cpu, Database, Eye, Waves, CloudRain, GitBranch, AlertTriangle } from 'lucide-react';
+import { PageHero } from '../components/layout/PageHero';
 
 export function AboutPage() {
   return (
     <div className="page-scroll fade-in">
-      <div className="mb-4">
-        <h1 className="text-xl font-bold text-white flex items-center gap-2">
-          <span className="hl" />
-          FloodSentinel System Architecture & Data Provenance
-        </h1>
-        <p className="text-xs text-secondary mt-0.5">
-          Municipal multi-modal urban flood intelligence, predictive hydrological ML pipelines, and integrity boundaries.
-        </p>
-      </div>
+      <PageHero
+        kicker="Provenance"
+        title="How the intelligence is built."
+        subtitle="Hydrological ML pipelines, technical specs, and the operational boundary of this prototype."
+      />
 
       {/* Provenance Alert Box */}
       <div className="p-4 rounded-lg bg-blue-950/30 border border-blue-500/30 text-xs text-secondary leading-relaxed mb-6">

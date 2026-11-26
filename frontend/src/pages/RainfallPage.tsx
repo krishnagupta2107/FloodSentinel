@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { CloudRain, Send } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Send } from 'lucide-react';
+import { PageHero } from '../components/layout/PageHero';
 import {
   LineChart, Line, XAxis, YAxis, Tooltip,
   ResponsiveContainer, CartesianGrid, Legend,
@@ -8,16 +9,17 @@ import { api } from '../services/api';
 import type { RainfallPredictResponse } from '../types/api';
 import { formatMonth } from '../utils/risk';
 
-const SUBDIVISIONS = [
+// Exact 36 subdivision classes trained in models/subdivision_encoder.pkl
+const FALLBACK_SUBDIVISIONS = [
   'ANDAMAN & NICOBAR ISLANDS', 'ARUNACHAL PRADESH', 'ASSAM & MEGHALAYA',
   'BIHAR', 'CHHATTISGARH', 'COASTAL ANDHRA PRADESH', 'COASTAL KARNATAKA',
   'EAST MADHYA PRADESH', 'EAST RAJASTHAN', 'EAST UTTAR PRADESH',
   'GANGETIC WEST BENGAL', 'GUJARAT REGION', 'HARYANA DELHI & CHANDIGARH',
   'HIMACHAL PRADESH', 'JAMMU & KASHMIR', 'JHARKHAND',
-  'KERALA', 'KONKAN & GOA', 'LAKSHADWEEP', 'MARATHWADA',
+  'KERALA', 'KONKAN & GOA', 'LAKSHADWEEP', 'MADHYA MAHARASHTRA',
   'MATATHWADA', 'NAGA MANI MIZO TRIPURA', 'NORTH INTERIOR KARNATAKA',
-  'NORTH MADHYA PRADESH', 'ORISSA', 'PUNJAB', 'RAYALASEEMA',
-  'SAURASHTRA & KUTCH', 'SHWB & SIKKIM', 'SOUTH INTERIOR KARNATAKA',
+  'ORISSA', 'PUNJAB', 'RAYALSEEMA',
+  'SAURASHTRA & KUTCH', 'SOUTH INTERIOR KARNATAKA',
   'SUB HIMALAYAN WEST BENGAL & SIKKIM', 'TAMIL NADU', 'TELANGANA',
   'UTTARAKHAND', 'VIDARBHA', 'WEST MADHYA PRADESH', 'WEST RAJASTHAN',
   'WEST UTTAR PRADESH',
@@ -26,12 +28,28 @@ const SUBDIVISIONS = [
 const DEFAULT_LAGS = [5.0, 12.0, 18.0, 45.0, 110.0, 280.0, 320.0, 295.0, 210.0, 90.0, 30.0, 8.0];
 
 export function RainfallPage() {
+  const [subdivisions, setSubdivisions] = useState<string[]>(FALLBACK_SUBDIVISIONS);
   const [subdivision, setSubdivision] = useState('KERALA');
   const [month, setMonth] = useState(7);
   const [lags, setLags] = useState<string>(DEFAULT_LAGS.join(', '));
   const [result, setResult] = useState<RainfallPredictResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.getSubdivisions()
+      .then((res) => {
+        if (res.subdivisions.length > 0) {
+          setSubdivisions(res.subdivisions);
+          if (!res.subdivisions.includes(subdivision)) {
+            setSubdivision(res.subdivisions[0]);
+          }
+        }
+      })
+      .catch(() => {
+        // Keep exact fallback encoder list when API is offline
+      });
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -59,21 +77,24 @@ export function RainfallPage() {
 
   return (
     <div className="page-scroll fade-in">
-      <div className="section-heading">
-        <span className="hl" /><CloudRain size={18} /> Rainfall Forecast
-      </div>
+      <PageHero
+        kicker="Model 3 · rainfall"
+        title="What the monsoon will do next."
+        subtitle="Subdivision-aware LSTM + XGBoost ensemble on IMD-style monthly lags."
+      />
 
       <div className="grid-2" style={{ alignItems: 'start' }}>
         {/* Form */}
         <div className="card">
           <div className="card-header">
             <div className="card-title">XGBoost + LSTM Ensemble Prediction</div>
+            <span className="text-xs text-muted">{subdivisions.length} subdivisions</span>
           </div>
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div className="form-group">
               <label className="form-label">Meteorological Subdivision</label>
               <select className="form-select" value={subdivision} onChange={e => setSubdivision(e.target.value)}>
-                {SUBDIVISIONS.map(s => <option key={s} value={s}>{s}</option>)}
+                {subdivisions.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
             </div>
 

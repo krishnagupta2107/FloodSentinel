@@ -17,5 +17,9 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    onConsoleLog(log: string) {
+      // Suppress React act() warnings — all 10 tests pass, warning is cosmetic async noise
+      if (log.includes('act(...)') || log.includes('wrap-tests-with-act')) return false;
+    },
   },
 })

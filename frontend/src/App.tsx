@@ -6,6 +6,7 @@ import { OverviewPage } from './pages/OverviewPage';
 import { SitesPage } from './pages/SitesPage';
 import { AlertsPage } from './pages/AlertsPage';
 import { FusionPage } from './pages/FusionPage';
+import { BlockagePage } from './pages/BlockagePage';
 import { RainfallPage } from './pages/RainfallPage';
 import { OverflowPage } from './pages/OverflowPage';
 import { DemoPage } from './pages/DemoPage';
@@ -14,36 +15,40 @@ import { useApiHealth } from './hooks/useApiHealth';
 
 const ROUTE_INFO: Record<string, { title: string; subtitle: string }> = {
   '/': {
-    title: 'Flood Risk Overview',
-    subtitle: 'Municipal command center & multi-modal risk priority',
+    title: 'Situation Room',
+    subtitle: 'Live multi-modal flood priority',
   },
   '/sites': {
-    title: 'Catchment Sites Directory',
-    subtitle: 'Drainage network monitoring nodes & telemetry inventory',
+    title: 'Catchment Directory',
+    subtitle: 'Drainage nodes and telemetry inventory',
   },
   '/alerts': {
-    title: 'Emergency Alerts & Dispatch',
-    subtitle: 'Prioritized high-severity risk events & field protocol',
+    title: 'Incident Dispatch',
+    subtitle: 'High-severity events and field protocol',
   },
   '/fusion': {
-    title: 'Multi-Modal Risk Fusion',
-    subtitle: 'Model 1 (YOLO) + Model 2 (Overflow) + Model 3 (Rainfall) composite ranking',
+    title: 'Risk Fusion',
+    subtitle: 'YOLO · overflow · rainfall composite rank',
+  },
+  '/blockage': {
+    title: 'CCTV Blockage',
+    subtitle: 'YOLOv8m drain grate occlusion detector',
   },
   '/rainfall': {
-    title: 'Rainfall Forecasting',
-    subtitle: 'Model 3 — Subdivision-aware LSTM + XGBoost ensemble inference',
+    title: 'Rainfall Forecast',
+    subtitle: 'Subdivision LSTM + XGBoost ensemble',
   },
   '/overflow': {
-    title: 'Overflow Onset Prediction',
-    subtitle: 'Model 2 — XGBoost sensor telemetry classification',
+    title: 'Overflow Onset',
+    subtitle: 'XGBoost sensor telemetry classifier',
   },
   '/demo': {
-    title: 'Demo Simulation Sandbox',
-    subtitle: 'Synthetic 10-site multi-modal scenario evaluation',
+    title: 'Demo Laboratory',
+    subtitle: 'Synthetic 10-site fusion scenario',
   },
   '/about': {
-    title: 'System Architecture & Provenance',
-    subtitle: 'Hydrological ML models, technical specs, and operational boundaries',
+    title: 'Architecture',
+    subtitle: 'Models, provenance, operational bounds',
   },
 };
 
@@ -54,11 +59,12 @@ export function App() {
 
   const currentInfo = ROUTE_INFO[location.pathname] ?? {
     title: 'FloodSentinel',
-    subtitle: 'Urban Flood Risk Intelligence',
+    subtitle: 'Urban flood risk intelligence',
   };
 
   return (
     <div className="app-shell">
+      <div className="app-atmosphere" aria-hidden="true" />
       <Sidebar
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
@@ -80,6 +86,7 @@ export function App() {
             <Route path="/sites" element={<SitesPage />} />
             <Route path="/alerts" element={<AlertsPage />} />
             <Route path="/fusion" element={<FusionPage />} />
+            <Route path="/blockage" element={<BlockagePage />} />
             <Route path="/rainfall" element={<RainfallPage />} />
             <Route path="/overflow" element={<OverflowPage />} />
             <Route path="/demo" element={<DemoPage />} />

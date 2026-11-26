@@ -170,16 +170,20 @@ export function FloodMap({
             const isSelected = selectedSiteId === site.site_id;
             const radius = site.risk_level === 'CRITICAL' ? 14 : site.risk_level === 'HIGH' ? 12 : 9;
 
-            // Extract dominant factor from components
+            // Extract dominant factor from backend field or components
             const blockageScore = site.blockage_score ?? site.components?.blockage ?? 0;
             const overflowScore = site.overflow_score ?? site.components?.overflow ?? 0;
             const rainfallScore = site.rainfall_score ?? site.components?.rainfall ?? 0;
 
-            let dominantFactor = 'Blockage';
-            if (overflowScore > blockageScore && overflowScore > rainfallScore) dominantFactor = 'Overflow Telemetry';
-            else if (rainfallScore > blockageScore && rainfallScore > overflowScore) dominantFactor = 'Rainfall Intensity';
+            let dominantFactor = site.dominant_risk_factor
+              ? site.dominant_risk_factor.charAt(0).toUpperCase() + site.dominant_risk_factor.slice(1)
+              : 'Blockage';
+            if (!site.dominant_risk_factor) {
+              if (overflowScore > blockageScore && overflowScore > rainfallScore) dominantFactor = 'Overflow Telemetry';
+              else if (rainfallScore > blockageScore && rainfallScore > overflowScore) dominantFactor = 'Rainfall Intensity';
+            }
 
-            const explanation = (site.metadata?.explanation as string) ||
+            const explanation = site.explanation || (site.metadata?.explanation as string) ||
               `Composite flood risk is ${site.risk_level} (${scorePercent(site.composite_risk_score)}) driven primarily by ${dominantFactor}.`;
 
             return (

@@ -158,7 +158,7 @@ describe('Overview Dashboard Page', () => {
             status: 'healthy',
             service: 'floodsentinel-api',
             version: '1.0.0',
-            models: { rainfall: true, overflow: true, fusion: true },
+            models: { blockage: true, rainfall: true, overflow: true, fusion: true },
           }}
         />
       </MemoryRouter>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Layers, RefreshCw, AlertTriangle, Search, Filter, Eye } from 'lucide-react';
+import { RefreshCw, AlertTriangle, Eye } from 'lucide-react';
+import { PageHero } from '../components/layout/PageHero';
 import { useDemoRisk } from '../hooks/useDemoRisk';
 import { DemoBanner } from '../components/ui/DemoBanner';
 import { FloodMap } from '../components/map/FloodMap';
@@ -21,27 +22,17 @@ export function SitesPage() {
 
   return (
     <div className="page-scroll fade-in">
-      <div className="flex justify-between items-center mb-4">
-        <div>
-          <h1 className="text-xl font-bold text-white flex items-center gap-2">
-            <span className="hl" />
-            <Layers size={20} className="text-cyan-400" />
-            Catchment Site Directory & Inventory
-          </h1>
-          <p className="text-xs text-secondary mt-0.5">
-            Full registry of urban drainage monitoring locations, telemetry sensors, and visual assessment nodes.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={load}
-          disabled={loading}
-        >
-          <RefreshCw size={13} className={loading ? 'spin' : ''} />
-          Refresh
-        </button>
-      </div>
+      <PageHero
+        kicker="Catchment registry"
+        title="Every node on the network."
+        subtitle="Urban drainage monitoring locations, telemetry sensors, and visual assessment nodes."
+        actions={
+          <button type="button" className="btn btn-ghost" onClick={load} disabled={loading}>
+            <RefreshCw size={13} className={loading ? 'spin' : ''} />
+            Refresh
+          </button>
+        }
+      />
 
       {data?.is_demo_data && <DemoBanner message={data.demo_warning} />}
 

@@ -1,6 +1,7 @@
 // API response types mirroring the FastAPI Pydantic schemas
 
 export interface ModelReadiness {
+  blockage: boolean;
   rainfall: boolean;
   overflow: boolean;
   fusion: boolean;
@@ -11,6 +12,42 @@ export interface HealthResponse {
   service: string;
   version: string;
   models: ModelReadiness;
+}
+
+export interface BoundingBoxDetection {
+  class_id: number;
+  class_name: string;
+  confidence: number;
+  bbox: [number, number, number, number];
+}
+
+export interface BlockageDetectResponse {
+  filename: string;
+  image_width: number;
+  image_height: number;
+  occlusion_percentage: number;
+  blockage_score: number;
+  severity: string;
+  grate_box?: [number, number, number, number] | null;
+  detections: BoundingBoxDetection[];
+  annotated_image_base64?: string | null;
+}
+
+export interface SampleImageInfo {
+  image_name: string;
+  occlusion_percentage: number;
+  severity: string;
+  image_url: string;
+}
+
+export interface SampleImagesResponse {
+  total: number;
+  samples: SampleImageInfo[];
+}
+
+export interface SubdivisionsResponse {
+  total: number;
+  subdivisions: string[];
 }
 
 export interface RainfallPredictRequest {
@@ -46,6 +83,15 @@ export interface OverflowPredictResponse {
   overflow_score: number;
 }
 
+export interface FusionWeightsInput {
+  blockage_weight: number;
+  overflow_weight: number;
+  rainfall_weight: number;
+  vulnerability_weight: number;
+  overflow_15min_weight: number;
+  overflow_30min_weight: number;
+}
+
 export interface SiteAlertInput {
   site_id: string;
   image_name?: string;
@@ -53,6 +99,7 @@ export interface SiteAlertInput {
   overflow?: OverflowTelemetryInput;
   overflow_probability_15min?: number;
   overflow_probability_30min?: number;
+  rainfall?: RainfallPredictRequest;
   rainfall_prediction_mm?: number;
   vulnerability_score?: number;
   metadata?: Record<string, unknown>;
@@ -101,6 +148,31 @@ export interface DemoRiskResponse {
   is_demo_data: boolean;
   notice: string;
   demo_warning?: string;
+}
+
+export interface AlertDispatchRequest {
+  dispatched: boolean;
+  operator?: string;
+  notes?: string;
+}
+
+export interface AlertDispatchRecord {
+  site_id: string;
+  dispatched: boolean;
+  operator?: string | null;
+  notes?: string | null;
+  updated_at: string;
+}
+
+export interface AlertDispatchListResponse {
+  dispatches: Record<string, AlertDispatchRecord>;
+}
+
+export interface PipelineAssessResponse {
+  site: SiteRankOutput;
+  blockage?: BlockageDetectResponse | null;
+  rainfall?: RainfallPredictResponse | null;
+  overflow?: OverflowPredictResponse | null;
 }
 
 // UI-specific types

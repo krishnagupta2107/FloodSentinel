@@ -28,7 +28,7 @@ def predict_overflow(telemetry: OverflowTelemetryInput) -> OverflowPredictRespon
         overflow_score = engine.compute_overflow_score(p15, p30)
     except ValueError as e:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(e),
         )
     except Exception:

@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { X, AlertTriangle, CloudRain, Waves, Eye, ShieldAlert, Cpu } from 'lucide-react';
 import type { SiteRankOutput, RiskLevel } from '../../types/api';
+import { api } from '../../services/api';
 import { riskColor, riskBadgeClass, scorePercent } from '../../utils/risk';
 import { ScoreGauge } from '../ui/ScoreGauge';
 
@@ -10,31 +11,52 @@ interface SiteDetailModalProps {
 }
 
 export function SiteDetailModal({ site, onClose }: SiteDetailModalProps) {
+  const [imgError, setImgError] = useState(false);
   if (!site) return null;
 
   const color = riskColor(site.risk_level as RiskLevel);
+  const compositeScore = site.composite_risk_score ?? site.risk_score ?? 0;
   const blockageScore = site.blockage_score ?? site.components?.blockage ?? 0;
   const overflowScore = site.overflow_score ?? site.components?.overflow ?? 0;
   const rainfallScore = site.rainfall_score ?? site.components?.rainfall ?? 0;
   const vulnScore = site.vulnerability_score ?? site.components?.vulnerability ?? 0;
 
-  // Metadata items
+  // Read top-level backend fields first, falling back to legacy metadata keys if present
   const metadata = site.metadata || {};
-  const explanation = (metadata.explanation as string) ||
-    `Risk priority rank #${site.rank} with composite severity ${scorePercent(site.composite_risk_score)}. Multi-modal weighting applies blockage severity and short-horizon overflow risk.`;
+  const explanation =
+    site.explanation ||
+    (metadata.explanation as string) ||
+    `Risk priority rank #${site.rank} with composite severity ${scorePercent(compositeScore)}.`;
 
-  const rainfallMm = (metadata.rainfall_prediction_mm as number) ?? (metadata.rainfall_mm as number);
-  const overflow15 = (metadata.overflow_prob_15min as number) ?? (metadata.overflow_15m as number);
-  const overflow30 = (metadata.overflow_prob_30min as number) ?? (metadata.overflow_30m as number);
-  const occlusion = (metadata.occlusion_pct as number) ?? (metadata.blockage_pct as number);
-  const imageName = (metadata.image_name as string) ?? (metadata.yolo_image as string);
+  const rainfallMm =
+    site.rainfall_prediction_mm ??
+    (metadata.rainfall_prediction_mm as number | undefined) ??
+    (metadata.rainfall_mm as number | undefined);
+  const overflow15 =
+    site.overflow_probability_15min ??
+    (metadata.overflow_prob_15min as number | undefined) ??
+    (metadata.overflow_15m as number | undefined);
+  const overflow30 =
+    site.overflow_probability_30min ??
+    (metadata.overflow_prob_30min as number | undefined) ??
+    (metadata.overflow_30m as number | undefined);
+  const occlusion =
+    site.occlusion_percentage ??
+    (metadata.occlusion_pct as number | undefined) ??
+    (metadata.blockage_pct as number | undefined);
+  const imageName =
+    site.image_name ??
+    (metadata.image_name as string | undefined) ??
+    (metadata.yolo_image as string | undefined);
+
+  const breakdown = site.factor_breakdown ?? {};
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-container" onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className="modal-header">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
             <span className="mono font-bold text-lg text-white">{site.site_id}</span>
             <span className={`badge ${riskBadgeClass(site.risk_level as RiskLevel)}`}>
               {site.risk_level}
@@ -61,12 +83,17 @@ export function SiteDetailModal({ site, onClose }: SiteDetailModalProps) {
           {/* Top Summary Banner */}
           <div className="site-summary-grid">
             <div className="summary-gauge-card">
-              <ScoreGauge score={site.composite_risk_score} level={site.risk_level as RiskLevel} size={110} />
+              <ScoreGauge score={compositeScore} level={site.risk_level as RiskLevel} size={110} />
               <div className="mt-2 text-center">
                 <span className="text-xs text-secondary uppercase tracking-wider">Composite Score</span>
                 <div className="text-xl font-bold" style={{ color }}>
-                  {scorePercent(site.composite_risk_score)}
+                  {scorePercent(compositeScore)}
                 </div>
+                {site.dominant_risk_factor && (
+                  <div className="text-[11px] text-cyan-400 mt-1 font-medium">
+                    {site.dominant_risk_factor}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -78,18 +105,24 @@ export function SiteDetailModal({ site, onClose }: SiteDetailModalProps) {
                 <BarContribution
                   label="Drainage Blockage (YOLOv8)"
                   score={blockageScore}
+                  sharePct={breakdown.blockage?.percentage_share}
+                  weight={breakdown.blockage?.weight}
                   color="var(--accent-blue)"
                   icon={<Eye size={14} />}
                 />
                 <BarContribution
                   label="Sensor Overflow Telemetry"
                   score={overflowScore}
+                  sharePct={breakdown.overflow?.percentage_share}
+                  weight={breakdown.overflow?.weight}
                   color="var(--accent-cyan)"
                   icon={<Waves size={14} />}
                 />
                 <BarContribution
                   label="Subdivision Rainfall Forecast"
                   score={rainfallScore}
+                  sharePct={breakdown.rainfall?.percentage_share}
+                  weight={breakdown.rainfall?.weight}
                   color="var(--accent-teal)"
                   icon={<CloudRain size={14} />}
                 />
@@ -97,6 +130,8 @@ export function SiteDetailModal({ site, onClose }: SiteDetailModalProps) {
                   <BarContribution
                     label="Catchment Vulnerability"
                     score={vulnScore}
+                    sharePct={breakdown.vulnerability?.percentage_share}
+                    weight={breakdown.vulnerability?.weight}
                     color="var(--risk-medium)"
                     icon={<ShieldAlert size={14} />}
                   />
@@ -115,21 +150,27 @@ export function SiteDetailModal({ site, onClose }: SiteDetailModalProps) {
             <div className="kpi-mini-card">
               <span className="kpi-lbl">Rainfall Forecast</span>
               <span className="kpi-val text-teal-400">
-                {rainfallMm !== undefined ? `${rainfallMm.toFixed(1)} mm` : `${(rainfallScore * 100).toFixed(0)} score`}
+                {rainfallMm !== undefined && rainfallMm !== null
+                  ? `${rainfallMm.toFixed(1)} mm`
+                  : `${(rainfallScore * 100).toFixed(0)} score`}
               </span>
               <span className="kpi-sub">LSTM / XGBoost ensemble</span>
             </div>
             <div className="kpi-mini-card">
               <span className="kpi-lbl">Overflow Onset (15 min)</span>
               <span className="kpi-val text-blue-400">
-                {overflow15 !== undefined ? `${(overflow15 * 100).toFixed(1)}%` : `${(overflowScore * 100).toFixed(0)}%`}
+                {overflow15 !== undefined && overflow15 !== null
+                  ? `${(overflow15 * 100).toFixed(1)}%`
+                  : `${(overflowScore * 100).toFixed(0)}%`}
               </span>
               <span className="kpi-sub">Sensor-based gradient model</span>
             </div>
             <div className="kpi-mini-card">
               <span className="kpi-lbl">Overflow Onset (30 min)</span>
               <span className="kpi-val text-amber-400">
-                {overflow30 !== undefined ? `${(overflow30 * 100).toFixed(1)}%` : 'Projected window'}
+                {overflow30 !== undefined && overflow30 !== null
+                  ? `${(overflow30 * 100).toFixed(1)}%`
+                  : 'Projected window'}
               </span>
               <span className="kpi-sub">30-minute lookahead horizon</span>
             </div>
@@ -146,13 +187,31 @@ export function SiteDetailModal({ site, onClose }: SiteDetailModalProps) {
             </p>
           </div>
 
-          {/* CCTV Image reference if available */}
+          {/* CCTV Image reference & visual preview if available */}
           {imageName && (
-            <div className="mt-3 text-xs text-muted flex items-center justify-between p-2 rounded bg-surface border border-muted">
-              <span>Linked YOLO Vision Frame:</span>
-              <span className="mono text-white">{imageName}</span>
-              {occlusion !== undefined && (
-                <span className="text-amber-400">Occlusion: {occlusion.toFixed(1)}%</span>
+            <div className="mt-3 p-3 rounded bg-surface border border-muted space-y-2">
+              <div className="text-xs text-muted flex items-center justify-between flex-wrap gap-2">
+                <span>Linked YOLO Vision Frame:</span>
+                <span className="mono text-white">{imageName}</span>
+                {occlusion !== undefined && occlusion !== null && (
+                  <span className="text-amber-400 font-semibold">
+                    Occlusion: {occlusion.toFixed(1)}%
+                  </span>
+                )}
+              </div>
+              {!imgError && (
+                <img
+                  src={api.sampleImageUrl(imageName)}
+                  alt={`CCTV frame ${imageName}`}
+                  onError={() => setImgError(true)}
+                  style={{
+                    width: '100%',
+                    maxHeight: 200,
+                    objectFit: 'cover',
+                    borderRadius: 6,
+                    border: '1px solid var(--border-muted)',
+                  }}
+                />
               )}
             </div>
           )}
@@ -161,7 +220,7 @@ export function SiteDetailModal({ site, onClose }: SiteDetailModalProps) {
         {/* Modal Footer */}
         <div className="modal-footer">
           <div className="text-xs text-muted">
-            {site.is_demo_data ? '⚠️ Simulation Binding (Demo Mode)' : 'Municipal Site Record'}
+            {site.is_demo_data ? 'Simulation Binding (Demo Mode)' : 'Municipal Site Record'}
           </div>
           <button type="button" className="btn btn-primary" onClick={onClose}>
             Close Inspection
@@ -175,11 +234,15 @@ export function SiteDetailModal({ site, onClose }: SiteDetailModalProps) {
 function BarContribution({
   label,
   score,
+  sharePct,
+  weight,
   color,
   icon,
 }: {
   label: string;
   score: number;
+  sharePct?: number;
+  weight?: number;
   color: string;
   icon: React.ReactNode;
 }) {
@@ -190,8 +253,18 @@ function BarContribution({
         <span className="flex items-center gap-1.5">
           <span style={{ color }}>{icon}</span>
           {label}
+          {weight !== undefined && (
+            <span className="text-[10px] text-muted font-mono">
+              (w={weight.toFixed(2)})
+            </span>
+          )}
         </span>
-        <span className="font-mono font-medium text-white">{pct}%</span>
+        <span className="font-mono font-medium text-white">
+          {pct}%
+          {sharePct !== undefined && (
+            <span className="text-[10px] text-muted ml-1">[{sharePct.toFixed(0)}% share]</span>
+          )}
+        </span>
       </div>
       <div className="progress-bar h-2">
         <div

@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 
 
 class ModelReadiness(BaseModel):
+    blockage: bool = Field(False, description="Whether the YOLOv8 blockage detector is loaded")
     rainfall: bool = Field(..., description="Whether the rainfall predictor models are loaded")
     overflow: bool = Field(..., description="Whether the overflow predictor models are loaded")
     fusion: bool = Field(..., description="Whether the multi-modal fusion engine is ready")
@@ -17,6 +18,42 @@ class HealthResponse(BaseModel):
     service: str = Field("FloodSentinel API", description="Service name")
     version: str = Field("1.0.0", description="API version")
     models: ModelReadiness = Field(..., description="Readiness status of underlying ML models")
+
+
+class BoundingBoxDetection(BaseModel):
+    class_id: int = Field(..., description="YOLO class index")
+    class_name: str = Field(..., description="Detected class label ('Defects' or 'Sewage blockage')")
+    confidence: float = Field(..., ge=0.0, le=1.0, description="Detection confidence score")
+    bbox: List[int] = Field(..., min_length=4, max_length=4, description="Bounding box [x1, y1, x2, y2]")
+
+
+class BlockageDetectResponse(BaseModel):
+    filename: str = Field(..., description="Analyzed image filename")
+    image_width: int = Field(..., ge=0, description="Original image width in pixels")
+    image_height: int = Field(..., ge=0, description="Original image height in pixels")
+    occlusion_percentage: float = Field(..., ge=0.0, le=100.0, description="Estimated grate occlusion %")
+    blockage_score: float = Field(..., ge=0.0, le=1.0, description="Normalized blockage risk score")
+    severity: str = Field(..., description="Blockage severity tier: Low, Medium, High, Critical")
+    grate_box: Optional[List[int]] = Field(None, description="Estimated outer grate bounding box [x1, y1, x2, y2]")
+    detections: List[BoundingBoxDetection] = Field(default_factory=list, description="YOLO detections")
+    annotated_image_base64: Optional[str] = Field(None, description="Base64-encoded JPEG with detection overlays")
+
+
+class SampleImageInfo(BaseModel):
+    image_name: str = Field(..., description="Sample test image filename")
+    occlusion_percentage: float = Field(..., ge=0.0, le=100.0, description="Precomputed occlusion %")
+    severity: str = Field(..., description="Severity label")
+    image_url: str = Field(..., description="Relative API URL to fetch raw image")
+
+
+class SampleImagesResponse(BaseModel):
+    total: int = Field(..., description="Total sample images available")
+    samples: List[SampleImageInfo] = Field(default_factory=list)
+
+
+class SubdivisionsResponse(BaseModel):
+    total: int = Field(..., description="Total supported meteorological subdivisions")
+    subdivisions: List[str] = Field(default_factory=list, description="Valid subdivision names")
 
 
 class RainfallPredictRequest(BaseModel):
@@ -153,3 +190,28 @@ class DemoRiskResponse(BaseModel):
     def model_post_init(self, __context: Any) -> None:
         if self.demo_warning is None:
             self.demo_warning = self.notice
+
+
+class AlertDispatchRequest(BaseModel):
+    dispatched: bool = Field(True, description="Whether the alert is acknowledged/dispatched")
+    operator: Optional[str] = Field(None, max_length=120, description="Dispatching operator name or crew ID")
+    notes: Optional[str] = Field(None, max_length=500, description="Dispatch action notes")
+
+
+class AlertDispatchRecord(BaseModel):
+    site_id: str
+    dispatched: bool
+    operator: Optional[str] = None
+    notes: Optional[str] = None
+    updated_at: str
+
+
+class AlertDispatchListResponse(BaseModel):
+    dispatches: Dict[str, AlertDispatchRecord] = Field(default_factory=dict)
+
+
+class PipelineAssessResponse(BaseModel):
+    site: SiteRankOutput
+    blockage: Optional[BlockageDetectResponse] = None
+    rainfall: Optional[RainfallPredictResponse] = None
+    overflow: Optional[OverflowPredictResponse] = None

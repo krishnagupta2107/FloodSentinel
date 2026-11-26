@@ -40,9 +40,10 @@ export function TopBar({
       <div className="topbar-right">
         {health && (
           <div className="hidden sm:flex gap-1.5">
-            <ModelPill label="Rainfall" ready={health.models.rainfall} />
+            <ModelPill label="YOLOv8" ready={Boolean(health.models.blockage)} />
             <ModelPill label="Overflow" ready={health.models.overflow} />
-            <ModelPill label="Fusion"   ready={health.models.fusion}   />
+            <ModelPill label="Rainfall" ready={health.models.rainfall} />
+            <ModelPill label="Fusion" ready={health.models.fusion} />
           </div>
         )}
 

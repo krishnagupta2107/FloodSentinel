@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
-import { FlaskConical, RefreshCw, AlertTriangle } from 'lucide-react';
+import { RefreshCw, AlertTriangle } from 'lucide-react';
+import { PageHero } from '../components/layout/PageHero';
 import { useDemoRisk } from '../hooks/useDemoRisk';
 import { DemoBanner } from '../components/ui/DemoBanner';
 import { RiskTable } from '../components/ui/RiskTable';
 import { RiskBarChart } from '../components/charts/RiskBarChart';
+import { SiteDetailModal } from '../components/dashboard/SiteDetailModal';
+import { api } from '../services/api';
 import type { SiteRankOutput } from '../types/api';
 import { riskColor, riskBadgeClass, scorePercent } from '../utils/risk';
 import { ScoreGauge } from '../components/ui/ScoreGauge';
@@ -11,6 +14,7 @@ import { ScoreGauge } from '../components/ui/ScoreGauge';
 export function DemoPage() {
   const { data, loading, error, load } = useDemoRisk();
   const [selected, setSelected] = useState<SiteRankOutput | null>(null);
+  const [modalSite, setModalSite] = useState<SiteRankOutput | null>(null);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
@@ -19,15 +23,17 @@ export function DemoPage() {
 
   return (
     <div className="page-scroll fade-in">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div className="section-heading">
-          <span className="hl" /><FlaskConical size={18} /> Demo Simulation
-        </div>
-        <button className="btn btn-ghost" onClick={load} disabled={loading}>
-          <RefreshCw size={13} />
-          Reload Demo
-        </button>
-      </div>
+      <PageHero
+        kicker="Simulation laboratory"
+        title="Ten catchments. Zero live pipes."
+        subtitle="A synthetic multi-modal scenario so the fusion stack can be judged safely."
+        actions={
+          <button className="btn btn-ghost" onClick={load} disabled={loading}>
+            <RefreshCw size={13} className={loading ? 'spin' : ''} />
+            Reload Demo
+          </button>
+        }
+      />
 
       <DemoBanner />
 
@@ -75,7 +81,7 @@ export function DemoPage() {
                     </span>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'JetBrains Mono, monospace' }}>{site.site_id}</div>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{scorePercent(site.composite_risk_score)} risk</div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{scorePercent(site.composite_risk_score ?? site.risk_score)} risk</div>
                     </div>
                     <span className={`badge ${riskBadgeClass(site.risk_level as any)}`}>{site.risk_level}</span>
                   </button>
@@ -92,29 +98,36 @@ export function DemoPage() {
                       <div className="card-title">Site Detail</div>
                       <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', marginTop: 2, fontFamily: 'JetBrains Mono, monospace' }}>{selected.site_id}</div>
                     </div>
-                    <ScoreGauge score={selected.composite_risk_score} level={selected.risk_level as any} size={70} />
+                    <ScoreGauge score={selected.composite_risk_score ?? selected.risk_score} level={selected.risk_level as any} size={70} />
                   </div>
 
                   <div className="grid-2" style={{ gap: 10, marginBottom: 14 }}>
-                    <DetailRow label="Rank"       value={`#${selected.rank}`}                   />
+                    <DetailRow label="Rank"       value={`#${selected.rank}`} />
                     <DetailRow label="Level"      value={selected.risk_level} color={riskColor(selected.risk_level as any)} />
-                    <DetailRow label="Composite"  value={scorePercent(selected.composite_risk_score)} color={riskColor(selected.risk_level as any)} />
-                    <DetailRow label="Blockage"   value={scorePercent(selected.blockage_score)} color="var(--accent-blue)" />
+                    <DetailRow label="Composite"  value={scorePercent(selected.composite_risk_score ?? selected.risk_score)} color={riskColor(selected.risk_level as any)} />
+                    <DetailRow label="Blockage"   value={selected.occlusion_percentage != null ? `${selected.occlusion_percentage.toFixed(1)}% occ` : scorePercent(selected.blockage_score)} color="var(--accent-blue)" />
                     <DetailRow label="Overflow"   value={scorePercent(selected.overflow_score)} color="var(--accent-cyan)" />
-                    <DetailRow label="Rainfall"   value={scorePercent(selected.rainfall_score)} color="var(--accent-teal)" />
+                    <DetailRow label="Rainfall"   value={selected.rainfall_prediction_mm != null ? `${selected.rainfall_prediction_mm.toFixed(1)} mm` : scorePercent(selected.rainfall_score)} color="var(--accent-teal)" />
                   </div>
 
-                  {selected.metadata && Object.keys(selected.metadata).length > 0 && (
-                    <div style={{ borderTop: '1px solid var(--border-muted)', paddingTop: 12, marginTop: 4 }}>
-                      <div className="card-title" style={{ marginBottom: 8 }}>Metadata</div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                        {Object.entries(selected.metadata).map(([k, v]) => (
-                          <div key={k} style={{ display: 'flex', gap: 8, fontSize: 12 }}>
-                            <span style={{ color: 'var(--text-muted)', minWidth: 140 }}>{k}</span>
-                            <span style={{ color: 'var(--text-secondary)', fontFamily: 'JetBrains Mono, monospace', fontSize: 11 }}>{String(v)}</span>
-                          </div>
-                        ))}
-                      </div>
+                  <div style={{ borderTop: '1px solid var(--border-muted)', paddingTop: 12, marginTop: 4 }}>
+                    <div className="text-xs font-semibold text-cyan-400 mb-1">
+                      Driver: {selected.dominant_risk_factor}
+                    </div>
+                    <p className="text-xs text-secondary leading-relaxed">
+                      {selected.explanation}
+                    </p>
+                  </div>
+
+                  {selected.image_name && (
+                    <div style={{ borderTop: '1px solid var(--border-muted)', paddingTop: 12, marginTop: 12 }}>
+                      <div className="text-[11px] text-muted mono mb-2">CCTV: {selected.image_name}</div>
+                      <img
+                        src={api.sampleImageUrl(selected.image_name)}
+                        alt={selected.image_name}
+                        style={{ width: '100%', maxHeight: 160, objectFit: 'cover', borderRadius: 6 }}
+                        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                      />
                     </div>
                   )}
                 </div>
@@ -134,9 +147,17 @@ export function DemoPage() {
           {/* Full table */}
           <div className="card">
             <div className="card-header"><div className="card-title">Full Ranked Table</div></div>
-            <RiskTable sites={data.ranked_sites} />
+            <RiskTable
+              sites={data.ranked_sites}
+              selectedSiteId={modalSite?.site_id}
+              onSelectSite={setModalSite}
+            />
           </div>
         </>
+      )}
+
+      {modalSite && (
+        <SiteDetailModal site={modalSite} onClose={() => setModalSite(null)} />
       )}
     </div>
   );

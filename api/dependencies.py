@@ -2,9 +2,11 @@
 Dependency management and singleton ML model instances for FastAPI.
 """
 
-from typing import Dict, Optional
 import logging
+import os
+from typing import Any, Dict, Optional
 
+from api.config import settings
 from src.floodsentinel.models.rainfall_predictor import RainfallPredictor
 from src.floodsentinel.risk.overflow_predictor import OverflowPredictor
 from src.floodsentinel.risk.rainfall_normalizer import RainfallNormalizer
@@ -17,7 +19,21 @@ logger = logging.getLogger("floodsentinel.api")
 _rainfall_predictor: Optional[RainfallPredictor] = None
 _overflow_predictor: Optional[OverflowPredictor] = None
 _rainfall_normalizer: Optional[RainfallNormalizer] = None
-_fusion_engine: Optional[RiskFusionEngine] = None
+_yolo_model: Optional[Any] = None
+
+
+def get_yolo_model() -> Any:
+    """Returns the singleton Ultralytics YOLO model instance for drainage blockage detection."""
+    global _yolo_model
+    if _yolo_model is None:
+        from ultralytics import YOLO
+
+        model_path = settings.yolo_model_path
+        if not os.path.exists(model_path):
+            raise FileNotFoundError(f"YOLO model weights not found at: {model_path}")
+        logger.info("Initializing YOLOv8 model singleton from %s...", model_path)
+        _yolo_model = YOLO(model_path)
+    return _yolo_model
 
 
 def get_rainfall_predictor() -> RainfallPredictor:
@@ -60,7 +76,13 @@ def get_fusion_engine(weights: Optional[FusionWeights] = None) -> RiskFusionEngi
 
 def check_models_health() -> Dict[str, bool]:
     """Checks the readiness of all core ML models."""
-    status = {"rainfall": False, "overflow": False, "fusion": False}
+    status = {"blockage": False, "rainfall": False, "overflow": False, "fusion": False}
+    try:
+        get_yolo_model()
+        status["blockage"] = True
+    except Exception as e:
+        logger.error("YOLOv8 blockage model health check failed: %s", e)
+
     try:
         get_rainfall_predictor()
         status["rainfall"] = True

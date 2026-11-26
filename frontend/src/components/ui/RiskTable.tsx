@@ -160,9 +160,13 @@ export function RiskTable({ sites, selectedSiteId, onSelectSite }: RiskTableProp
               const overflow = site.overflow_score ?? site.components?.overflow ?? 0;
               const rainfall = site.rainfall_score ?? site.components?.rainfall ?? 0;
 
-              let dominant = 'Blockage';
-              if (overflow > blockage && overflow > rainfall) dominant = 'Overflow';
-              else if (rainfall > blockage && rainfall > overflow) dominant = 'Rainfall';
+              let dominant = site.dominant_risk_factor
+                ? site.dominant_risk_factor.charAt(0).toUpperCase() + site.dominant_risk_factor.slice(1)
+                : 'Blockage';
+              if (!site.dominant_risk_factor) {
+                if (overflow > blockage && overflow > rainfall) dominant = 'Overflow';
+                else if (rainfall > blockage && rainfall > overflow) dominant = 'Rainfall';
+              }
 
               return (
                 <tr

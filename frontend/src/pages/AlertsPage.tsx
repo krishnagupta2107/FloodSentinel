@@ -1,52 +1,93 @@
-import { useState, useEffect } from 'react';
-import { AlertTriangle, ShieldAlert, CheckCircle2, Clock, Truck, Wrench, RefreshCw, Eye } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { AlertTriangle, CheckCircle2, Clock, Truck, Wrench, RefreshCw, Eye } from 'lucide-react';
+import { PageHero } from '../components/layout/PageHero';
 import { useDemoRisk } from '../hooks/useDemoRisk';
 import { DemoBanner } from '../components/ui/DemoBanner';
 import { SiteDetailModal } from '../components/dashboard/SiteDetailModal';
-import type { SiteRankOutput, RiskLevel } from '../types/api';
+import { api } from '../services/api';
+import type { AlertDispatchRecord, SiteRankOutput, RiskLevel } from '../types/api';
 import { riskColor, riskBadgeClass, scorePercent } from '../utils/risk';
 
 export function AlertsPage() {
   const { data, loading, error, load } = useDemoRisk();
   const [selectedSite, setSelectedSite] = useState<SiteRankOutput | null>(null);
-  const [acknowledged, setAcknowledged] = useState<Record<string, boolean>>({});
+  const [dispatches, setDispatches] = useState<Record<string, AlertDispatchRecord>>({});
+  const [busySite, setBusySite] = useState<string | null>(null);
+  const [operatorName, setOperatorName] = useState<string>('Duty Officer');
+
+  const loadDispatches = useCallback(() => {
+    api.getDispatches()
+      .then((res) => setDispatches(res.dispatches))
+      .catch(() => {
+        // Keep current state if dispatch persistence is temporarily unreachable
+      });
+  }, []);
 
   useEffect(() => {
     load();
-  }, [load]);
+    loadDispatches();
+  }, [load, loadDispatches]);
 
   const sites = data?.ranked_sites ?? [];
   const urgentSites = sites.filter(
     (s) => s.risk_level === 'CRITICAL' || s.risk_level === 'HIGH'
   );
 
-  const toggleAck = (siteId: string) => {
-    setAcknowledged((prev) => ({ ...prev, [siteId]: !prev[siteId] }));
+  const toggleAck = async (site: SiteRankOutput) => {
+    const currentlyAck = Boolean(dispatches[site.site_id]?.dispatched);
+    setBusySite(site.site_id);
+    try {
+      if (currentlyAck) {
+        await api.clearDispatch(site.site_id);
+        setDispatches((prev) => {
+          const next = { ...prev };
+          delete next[site.site_id];
+          return next;
+        });
+      } else {
+        const rec = await api.dispatchAlert(site.site_id, {
+          dispatched: true,
+          operator: operatorName.trim() || 'Duty Officer',
+          notes: `Dispatched for ${site.risk_level} risk (${site.dominant_risk_factor})`,
+        });
+        setDispatches((prev) => ({ ...prev, [site.site_id]: rec }));
+      }
+    } finally {
+      setBusySite(null);
+    }
   };
+
+  const ackedCount = urgentSites.filter((s) => dispatches[s.site_id]?.dispatched).length;
 
   return (
     <div className="page-scroll fade-in">
-      <div className="flex justify-between items-center mb-4">
-        <div>
-          <h1 className="text-xl font-bold text-white flex items-center gap-2">
-            <span className="hl" />
-            <ShieldAlert size={20} className="text-red-400" />
-            Emergency Incident & Alert Dispatch Queue
-          </h1>
-          <p className="text-xs text-secondary mt-0.5">
-            Prioritized high-consequence flood risk triggers requiring municipal crew intervention or pump dispatch.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={load}
-          disabled={loading}
-        >
-          <RefreshCw size={13} className={loading ? 'spin' : ''} />
-          Refresh
-        </button>
-      </div>
+      <PageHero
+        kicker="Incident dispatch"
+        title="Move crews to the worst first."
+        subtitle="High-consequence flood triggers that need municipal intervention or pump dispatch."
+        actions={
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              className="form-input"
+              value={operatorName}
+              onChange={(e) => setOperatorName(e.target.value)}
+              placeholder="Operator / Crew ID"
+              aria-label="Operator or Crew ID"
+              style={{ width: 150, padding: '6px 10px', fontSize: 12 }}
+            />
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => { load(); loadDispatches(); }}
+              disabled={loading}
+            >
+              <RefreshCw size={13} className={loading ? 'spin' : ''} />
+              Refresh
+            </button>
+          </div>
+        }
+      />
 
       {data?.is_demo_data && <DemoBanner message={data.demo_warning} />}
 
@@ -67,9 +108,9 @@ export function AlertsPage() {
         <div className="stat-card accent-orange">
           <div className="stat-label">Action Status</div>
           <div className="stat-value text-amber-400">
-            {Object.values(acknowledged).filter(Boolean).length} / {urgentSites.length}
+            {ackedCount} / {urgentSites.length}
           </div>
-          <div className="stat-sub">Acknowledged / dispatched by operator</div>
+          <div className="stat-sub">Persisted in dispatch log</div>
         </div>
         <div className="stat-card accent-blue">
           <div className="stat-label">Recommended Response Protocol</div>
@@ -81,22 +122,22 @@ export function AlertsPage() {
       {/* Incident List */}
       <div className="space-y-3">
         {urgentSites.map((site) => {
-          const isAck = acknowledged[site.site_id];
+          const dispatchRec = dispatches[site.site_id];
+          const isAck = Boolean(dispatchRec?.dispatched);
           const color = riskColor(site.risk_level as RiskLevel);
           const blockage = site.blockage_score ?? site.components?.blockage ?? 0;
           const overflow = site.overflow_score ?? site.components?.overflow ?? 0;
           const rainfall = site.rainfall_score ?? site.components?.rainfall ?? 0;
 
-          let dominant = 'Blockage Obstruction';
+          const dominant = site.dominant_risk_factor || 'Blockage Obstruction';
+          const dominantLower = dominant.toLowerCase();
           let actionRecommendation = 'Dispatch vacuum / debris clearing vehicle to unblock culvert intake.';
           let actionIcon = <Wrench size={14} />;
 
-          if (overflow > blockage && overflow > rainfall) {
-            dominant = 'Hydrodynamic Surcharge / Overflow';
+          if (dominantLower.includes('overflow')) {
             actionRecommendation = 'Deploy mobile diesel dewatering pump unit to relieve manhole pressure.';
             actionIcon = <Truck size={14} />;
-          } else if (rainfall > blockage && rainfall > overflow) {
-            dominant = 'High-Intensity Precipitation Influx';
+          } else if (dominantLower.includes('rainfall')) {
             actionRecommendation = 'Alert downstream low-lying residential sectors; activate retention spillway.';
             actionIcon = <Clock size={14} />;
           }
@@ -104,11 +145,11 @@ export function AlertsPage() {
           return (
             <div
               key={site.site_id}
-              className={`card transition border-l-4 ${isAck ? 'opacity-70' : ''}`}
+              className={`card transition border-l-4 ${isAck ? 'opacity-75' : ''}`}
               style={{ borderLeftColor: color }}
             >
               <div className="flex justify-between items-start flex-wrap gap-2">
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 flex-wrap">
                   <span className="mono font-bold text-white text-base">{site.site_id}</span>
                   <span className={`badge ${riskBadgeClass(site.risk_level as RiskLevel)}`}>
                     {site.risk_level}
@@ -117,7 +158,7 @@ export function AlertsPage() {
                     Priority Rank #{site.rank}
                   </span>
                   <span className="text-xs font-semibold" style={{ color }}>
-                    Severity: {scorePercent(site.composite_risk_score)}
+                    Severity: {scorePercent(site.composite_risk_score ?? site.risk_score)}
                   </span>
                 </div>
 
@@ -132,7 +173,8 @@ export function AlertsPage() {
                   <button
                     type="button"
                     className={`btn text-xs ${isAck ? 'btn-ghost text-green-400' : 'btn-primary'}`}
-                    onClick={() => toggleAck(site.site_id)}
+                    disabled={busySite === site.site_id}
+                    onClick={() => toggleAck(site)}
                   >
                     {isAck ? (
                       <>
@@ -157,6 +199,14 @@ export function AlertsPage() {
                   <p className="text-xs text-secondary mt-0.5">
                     <strong>Recommended Action:</strong> {actionRecommendation}
                   </p>
+                  {site.explanation && (
+                    <p className="text-[11px] text-muted mt-1">{site.explanation}</p>
+                  )}
+                  {isAck && dispatchRec && (
+                    <p className="text-[11px] text-green-400 mt-1 font-mono">
+                      Dispatched by {dispatchRec.operator || 'Operator'} · {new Date(dispatchRec.updated_at).toLocaleString()}
+                    </p>
+                  )}
                 </div>
               </div>
 

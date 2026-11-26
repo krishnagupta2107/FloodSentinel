@@ -1,11 +1,14 @@
 """
-Unified multi-modal risk fusion and site prioritization endpoint.
+Unified multi-modal risk fusion, site prioritization, and alert dispatch endpoints.
 """
 
 from typing import List
 from fastapi import APIRouter, HTTPException, status
 
 from api.schemas.api_models import (
+    AlertDispatchListResponse,
+    AlertDispatchRecord,
+    AlertDispatchRequest,
     RankAlertsRequest,
     RankAlertsResponse,
     SiteRankOutput,
@@ -15,6 +18,7 @@ from api.dependencies import (
     get_rainfall_predictor,
     get_fusion_engine,
 )
+from api.storage import delete_dispatch, list_dispatches, upsert_dispatch
 from src.floodsentinel.risk.schemas import FusionWeights, SiteInput
 from src.floodsentinel.risk.risk_ranker import rank_sites
 
@@ -33,7 +37,7 @@ router = APIRouter(tags=["Risk Fusion & Prioritization"])
 def rank_alerts(request: RankAlertsRequest) -> RankAlertsResponse:
     if not request.sites:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="At least one site record must be supplied in 'sites'.",
         )
 
@@ -51,7 +55,7 @@ def rank_alerts(request: RankAlertsRequest) -> RankAlertsResponse:
             )
         except ValueError as e:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=f"Invalid fusion weights configuration: {e}",
             )
 
@@ -74,7 +78,7 @@ def rank_alerts(request: RankAlertsRequest) -> RankAlertsResponse:
                 p30 = p30 if p30 is not None else eval_p30
             except Exception as e:
                 raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                     detail=f"Failed to evaluate overflow telemetry for site '{site_req.site_id}': {e}",
                 )
 
@@ -90,7 +94,7 @@ def rank_alerts(request: RankAlertsRequest) -> RankAlertsResponse:
                 rain_mm = rain_res["average_prediction_mm"]
             except Exception as e:
                 raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                     detail=f"Failed to evaluate rainfall forecast for site '{site_req.site_id}': {e}",
                 )
 
@@ -111,7 +115,7 @@ def rank_alerts(request: RankAlertsRequest) -> RankAlertsResponse:
         ranked_results = rank_sites(site_inputs, engine=engine)
     except ValueError as e:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(e),
         )
 
@@ -144,3 +148,41 @@ def rank_alerts(request: RankAlertsRequest) -> RankAlertsResponse:
         total_sites=len(output_list),
         ranked_sites=output_list,
     )
+
+
+@router.get(
+    "/alerts/dispatch",
+    response_model=AlertDispatchListResponse,
+    summary="List persisted alert acknowledgements and crew dispatches",
+)
+def get_alert_dispatches() -> AlertDispatchListResponse:
+    rows = list_dispatches()
+    return AlertDispatchListResponse(
+        dispatches={
+            k: AlertDispatchRecord(**v) for k, v in rows.items()
+        }
+    )
+
+
+@router.post(
+    "/alerts/dispatch/{site_id}",
+    response_model=AlertDispatchRecord,
+    summary="Acknowledge an alert or dispatch a maintenance crew for a site",
+)
+def set_alert_dispatch(site_id: str, payload: AlertDispatchRequest) -> AlertDispatchRecord:
+    record = upsert_dispatch(
+        site_id=site_id,
+        dispatched=payload.dispatched,
+        operator=payload.operator,
+        notes=payload.notes,
+    )
+    return AlertDispatchRecord(**record)
+
+
+@router.delete(
+    "/alerts/dispatch/{site_id}",
+    summary="Clear dispatch acknowledgement for a site",
+)
+def clear_alert_dispatch(site_id: str) -> dict:
+    removed = delete_dispatch(site_id)
+    return {"site_id": site_id, "cleared": removed}

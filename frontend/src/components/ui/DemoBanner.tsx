@@ -9,8 +9,10 @@ export function DemoBanner({ message }: DemoBannerProps) {
     <div className="demo-banner">
       <AlertTriangle size={14} />
       <strong>DEMO MODE</strong>
-      {' — '}
-      {message ?? 'Simulation data shown — not live municipal telemetry. Site IDs, coordinates, and sensor readings are synthetic.'}
+      <span>
+        {' — '}
+        {message ?? 'Simulation data shown — not live municipal telemetry. Site IDs, coordinates, and sensor readings are synthetic.'}
+      </span>
     </div>
   );
 }

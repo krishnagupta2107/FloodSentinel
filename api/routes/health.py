@@ -24,6 +24,7 @@ def get_health() -> HealthResponse:
         service=settings.app_name,
         version=settings.app_version,
         models=ModelReadiness(
+            blockage=model_status["blockage"],
             rainfall=model_status["rainfall"],
             overflow=model_status["overflow"],
             fusion=model_status["fusion"],
