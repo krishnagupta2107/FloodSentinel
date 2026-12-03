@@ -1,4 +1,7 @@
+import json
 import os
+import tempfile
+import zipfile
 
 import joblib
 import numpy as np
@@ -65,10 +68,48 @@ class RainfallPredictor:
         # -------------------------------------------------
         # Load subdivision-aware LSTM
         # -------------------------------------------------
-
         from tensorflow.keras.models import load_model
 
-        self.lstm_model = load_model(LSTM_MODEL_PATH)
+        # Create a Keras-compatible temporary copy
+        compatible_model_path = os.path.join(
+            tempfile.gettempdir(), "rainfall_lstm_compat.keras"
+        )
+
+        if not os.path.exists(compatible_model_path) or os.path.getmtime(
+            compatible_model_path
+        ) < os.path.getmtime(LSTM_MODEL_PATH):
+            with zipfile.ZipFile(LSTM_MODEL_PATH, "r") as source:
+                with zipfile.ZipFile(
+                    compatible_model_path, "w", zipfile.ZIP_DEFLATED
+                ) as target:
+                    for item in source.infolist():
+                        data = source.read(item.filename)
+
+                        if item.filename == "config.json":
+                            config = json.loads(data)
+
+                            def clean(obj):
+                                if isinstance(obj, dict):
+                                    for key in (
+                                        "input_axes",
+                                        "output_axes",
+                                        "quantization_config",
+                                    ):
+                                        obj.pop(key, None)
+
+                                    for value in obj.values():
+                                        clean(value)
+
+                                elif isinstance(obj, list):
+                                    for value in obj:
+                                        clean(value)
+
+                            clean(config)
+                            data = json.dumps(config).encode("utf-8")
+
+                        target.writestr(item, data)
+
+        self.lstm_model = load_model(compatible_model_path, compile=False)
 
         # -------------------------------------------------
         # LSTM input scaler
