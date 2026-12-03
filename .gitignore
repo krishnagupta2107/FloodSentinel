@@ -21,7 +21,8 @@ rainfall_lstm_xgboost/
 # ── Dataset (images, labels, annotations) ─────
 Yolo Dataset/train/
 Yolo Dataset/valid/
-Yolo Dataset/test/
+Yolo Dataset/test/labels/
+Yolo Dataset/test/*.cache
 Yolo Dataset/**/_annotations.coco.json
 data/raw/
 data/processed/
@@ -51,8 +52,10 @@ runs/detect/predict/
 runs/detect/predictions_v3_test/
 
 # ── Stray model files ─────────────────────────
-weights/
+/weights/
 *.pt
+!runs/detect/flood_sentinels_optimized_m-4/weights/best.pt
+!runs/detect/flood_sentinels_v3/weights/best.pt
 
 # ── Presentation & PDF ────────────────────────
 *.pptx

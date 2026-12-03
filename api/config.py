@@ -53,7 +53,11 @@ class Settings(BaseModel):
 
     # CORS configuration - default to standard frontend development ports
     cors_origins: list[str] = (
-        os.getenv("CORS_ORIGINS", "").split(",")
+        [
+            origin.strip()
+            for origin in os.getenv("CORS_ORIGINS", "").split(",")
+            if origin.strip()
+        ]
         if os.getenv("CORS_ORIGINS")
         else [
             "http://localhost:3000",

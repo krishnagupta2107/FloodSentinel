@@ -1,0 +1,50 @@
+# Ignore everything by default, then allowlist only what the backend container needs
+*
+
+# Backend application & package config
+!api/
+!src/
+!configs/
+!pyproject.toml
+!requirements.txt
+
+# Trained ML model artifacts (XGBoost, LSTM, scalers, encoders)
+!models/
+
+# YOLOv8 blockage weights (primary + fallback) and precomputed sample occlusion metadata
+!runs/
+runs/*
+!runs/detect/
+runs/detect/*
+!runs/detect/occlusion_results.csv
+!runs/detect/flood_sentinels_optimized_m-4/
+runs/detect/flood_sentinels_optimized_m-4/*
+!runs/detect/flood_sentinels_optimized_m-4/weights/
+runs/detect/flood_sentinels_optimized_m-4/weights/*
+!runs/detect/flood_sentinels_optimized_m-4/weights/best.pt
+!runs/detect/flood_sentinels_v3/
+runs/detect/flood_sentinels_v3/*
+!runs/detect/flood_sentinels_v3/weights/
+runs/detect/flood_sentinels_v3/weights/*
+!runs/detect/flood_sentinels_v3/weights/best.pt
+
+# Sample CCTV test images (~7.5 MB) used by /api/blockage/samples & /api/demo/risk
+!Yolo Dataset/
+Yolo Dataset/*
+!Yolo Dataset/data.yaml
+!Yolo Dataset/test/
+Yolo Dataset/test/*
+!Yolo Dataset/test/images/
+
+# SQLite database directory (optional initial state)
+!data/
+data/*
+!data/floodsentinel.db
+
+# Strip Python caches inside allowlisted folders
+**/__pycache__/
+**/*.py[cod]
+**/*.pyo
+**/*.pyd
+.pytest_cache/
+.ruff_cache/
