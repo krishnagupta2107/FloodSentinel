@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://floodsentinel-api-gg46.onrender.com/api/:path*"
+      "destination": "https://floodsentinel-api.ashycliff-ff7104f9.centralindia.azurecontainerapps.io/api/:path*"
     },
     {
       "source": "/(.*)",
