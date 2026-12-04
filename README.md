@@ -56,6 +56,19 @@ Sensor Telemetry ──► XGBoost (15m / 30m) ──► Overflow Score (0–1) 
 | mAP@0.5 | 0.686 |
 | mAP@0.5:0.95 | 0.403 |
 
+### Model 2: Overflow Onset Prediction (XGBoost 15-min & 30-min)
+
+Dual `XGBClassifier` models (`n_estimators=300`, `max_depth=6`, `learning_rate=0.05`, `eval_metric="aucpr"`) trained on chronological underground sensor telemetry (`350,400` rows, `12` hydraulic, rainfall, and one-hot `pipe_material` features) to predict **15-minute** and **30-minute** overflow onset probabilities (`models/xgboost_overflow_15min.pkl`, `models/xgboost_overflow_30min.pkl`):
+
+| Horizon | Test Samples | Precision | Recall | F1-Score | PR-AUC |
+|---|---|---|---|---|---|
+| **15-min Onset** (threshold `0.9872`) | 113,235 (314 positives) | 0.4108 | 0.7261 | 0.5247 | 0.5134 |
+| **15-min Onset** (threshold `0.50`) | 113,235 (314 positives) | 0.2142 | 0.9522 | 0.3497 | 0.5134 |
+
+- **30-min Onset Model:** Trained on `193,790` rows (`1,065` positives) with tuned threshold `0.9794` (`models/thresholds.pkl`), combined into the fusion score via $0.65 \times p_{\text{15min}} + 0.35 \times p_{\text{30min}}$.
+- **Inference Module:** `src/floodsentinel/risk/overflow_predictor.py`
+- **Training Notebook:** `notebooks/02_Xgboost.ipynb`
+
 ### Model 3: Rainfall Forecasting (Chronological Test Split)
 
 Evaluated across Indian meteorological subdivisions using a 12-month lookback window (`LAG_12` … `LAG_1`):
