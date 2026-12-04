@@ -3,107 +3,99 @@
 ![CI](https://github.com/krishnagupta2107/FloodSentinel/actions/workflows/ci.yml/badge.svg)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Frontend](https://img.shields.io/badge/frontend-React%20%7C%20Vite%20%7C%20Vercel-black)
-![Backend](https://img.shields.io/badge/backend-FastAPI%20%7C%20Render-blueviolet)
-![Model](https://img.shields.io/badge/model-YOLOv8m-orange)
+![Backend](https://img.shields.io/badge/backend-FastAPI%20%7C%20Azure%20Container%20Apps-0078D4)
+![Model](https://img.shields.io/badge/model-YOLOv8m%20%7C%20XGBoost%20%7C%20LSTM-orange)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 **AI-powered storm drain blockage detection and flash-flood early warning.**  
-Detects blockages in CCTV drain footage, estimates occlusion severity, and feeds a multi-modal risk fusion engine to prioritise maintenance before floods start.
+Detects blockages in CCTV drain footage, estimates grate occlusion severity, forecasts regional rainfall and drain overflow onset, and feeds a multi-modal risk fusion engine to prioritize municipal maintenance before floods start.
 
 > **Live Deployments:**
 > - 🌐 **Interactive Web Dashboard (Vercel):** [https://flood-sentinel-psi.vercel.app/](https://flood-sentinel-psi.vercel.app/)
-> - ⚡ **FastAPI Backend (Render):** [https://floodsentinel-api-gg46.onrender.com](https://floodsentinel-api-gg46.onrender.com)
-> - 📖 **Interactive Swagger API Docs:** [https://floodsentinel-api-gg46.onrender.com/docs](https://floodsentinel-api-gg46.onrender.com/docs)
+> - ⚡ **FastAPI Backend (Azure Container Apps):** [https://floodsentinel-api.ashycliff-ff7104f9.centralindia.azurecontainerapps.io](https://floodsentinel-api.ashycliff-ff7104f9.centralindia.azurecontainerapps.io)
+> - 📖 **Interactive Swagger API Docs:** [https://floodsentinel-api.ashycliff-ff7104f9.centralindia.azurecontainerapps.io/docs](https://floodsentinel-api.ashycliff-ff7104f9.centralindia.azurecontainerapps.io/docs)
 
 > B.Tech CSE (AIML) Mini-Project — GLA University, Mathura | Team 166  
-> Mentor: Dr. Anuja Bhargava
+> **Team:** Krishna Gupta (Team Leader) · Adarsh Katara · Prince Soni  
+> **Mentor:** Dr. Anuja Bhargava
 
 ---
 
 ## What It Does
 
-| Stage | What happens |
-|-------|-------------|
-| 📷 **Detect** | YOLOv8m identifies drainage blockages from CCTV images |
-| 📐 **Estimate** | Occlusion % of the drain grate is calculated from detected bounding boxes |
-| 📈 **Predict** | LSTM / XGBoost estimates overflow risk from rainfall + water-level time-series |
-| 🗺️ **Alert** | Risk-ranked sites are displayed on an interactive map dashboard |
+| Stage | Model / Module | What happens |
+|-------|----------------|--------------|
+| 📷 **Model 1 — Detect & Estimate** | YOLOv8m + OpenCV | Detects `Defects` and `Sewage blockage` in CCTV drain frames and calculates grate occlusion % |
+| 🌊 **Model 2 — Overflow Onset** | XGBoost (15m & 30m) | Predicts 15-minute and 30-minute drain surcharge/overflow probabilities from hydraulic sensor telemetry |
+| 🌧️ **Model 3 — Rainfall Forecast** | XGBoost + LSTM (Keras) | Forecasts next-month rainfall (mm) from a 12-month historical sequence and meteorological subdivision |
+| ⚡ **Multi-Modal Risk Fusion** | RiskFusionEngine & Ranker | Combines blockage, overflow, rainfall, and optional vulnerability into calibrated `[0, 1]` scores and priority ranks |
+| 🗺️ **Command Dashboard** | React + Leaflet + Recharts | Displays interactive maps, site inspections, live inference pages, and SQLite-backed crew dispatch tracking |
 
 ---
 
 ## Architecture
 
-```
-CCTV Image ──► YOLOv8m ──► Occlusion Estimator ──┐
-                                                   ▼
-Rainfall + Water Level ──► LSTM / XGBoost ──► Risk Scorer ──► Map Dashboard
+```text
+CCTV Drain Image ──► YOLOv8m ──► Occlusion % (0–100) ─────────────────────────┐
+                                                                              ▼
+Sensor Telemetry ──► XGBoost (15m / 30m) ──► Overflow Score (0–1) ─────► RiskFusionEngine ──► Ranked Sites & Dispatch
+                                                                              ▲
+12-Mo Rainfall ────► XGBoost + LSTM ──► Forecast (mm) ──► Percentile Score ───┘
 ```
 
-**Detected Classes:** `Defects` · `Sewage blockage`
+**YOLO Detected Classes:** `Defects` · `Sewage blockage`
 
 ---
 
-## Results
+## Model Evaluation Results
 
-### YOLOv8m Optimized Model (50 epochs, 999 images)
+### Model 1: YOLOv8m Optimized Drain Detector (50 epochs, 999 images)
 
 | Metric | Score |
 |--------|-------|
 | mAP@0.5 | 0.686 |
 | mAP@0.5:0.95 | 0.403 |
 
-### Model 3: Rainfall Forecasting
+### Model 3: Rainfall Forecasting (Chronological Test Split)
 
-The rainfall forecasting component utilizes **XGBoost** and **LSTM** architectures to predict next-month rainfall based on a 12-month historical rainfall lookback window evaluated on a chronological train/test split.
+Evaluated across Indian meteorological subdivisions using a 12-month lookback window (`LAG_12` … `LAG_1`):
 
-> **Note:** The current implementation represents the rainfall forecasting component and should not be described as the complete rainfall + water-level overflow-risk system in the absence of real-time water-level telemetry sensors.
-
-#### Evaluation Results (Chronological Test Set)
-
-| Model | MAE (mm) | RMSE (mm) | R² (Coeff. of Determination) |
+| Model | MAE (mm) | RMSE (mm) | R² |
 |---|---|---|---|
 | **XGBoost** | 43.6052 | 73.9722 | 0.8068 |
 | **LSTM (Subdivision-Aware)** | 43.3720 | 70.4140 | 0.8249 |
 | **XGBoost + LSTM Average** | **42.4741** | **70.4339** | **0.8248** |
-
-*Both individual models and the ensemble exceed R² > 0.80 on the chronological test split.*
 
 - **Prediction Module:** `src/floodsentinel/models/rainfall_predictor.py`
 - **Evaluation Module:** `src/floodsentinel/models/evaluate_rainfall.py`
 
 ---
 
-## Quickstart
+## Risk Fusion & Prioritisation
 
-```bash
-git clone https://github.com/krishnagupta2107/FloodSentinel.git
-cd FloodSentinel
-python -m venv venv && .\venv\Scripts\activate
-pip install -r requirements.txt
-```
+The **Risk Fusion & Prioritisation Module** (`src/floodsentinel/risk/`) combines visual inspections, sensor telemetry, and meteorological forecasts into a unified **Risk Score (`0.0` to `1.0`)**:
 
-### Run inference on an image
-```bash
-python src/floodsentinel/estimate_occlusion.py "path/to/drain.jpg"
-```
+$$\text{Risk Score} = w_{\text{blockage}} \cdot S_{\text{blockage}} + w_{\text{overflow}} \cdot S_{\text{overflow}} + w_{\text{rainfall}} \cdot S_{\text{rainfall}} + w_{\text{vulnerability}} \cdot S_{\text{vulnerability}}$$
 
-### Train YOLO Model
-```bash
-python src/floodsentinel/train.py --size m --epochs 50
-```
+Active weights dynamically re-normalize so $\sum w_i = 1.0$.
 
-### Predict Rainfall (LSTM + XGBoost)
-```python
-from src.floodsentinel.models.rainfall_predictor import RainfallPredictor
+### Sub-Scores & Default Weights
 
-predictor = RainfallPredictor()
-result = predictor.predict(
-    previous_12_months=[120, 90, 55, 30, 15, 200, 350, 300, 250, 180, 100, 60],
-    subdivision="EAST UTTAR PRADESH",
-    target_month=7
-)
-print(result)
-```
+1. **Blockage Score ($S_{\text{blockage}}$, default $w = 0.35$):**
+   $$S_{\text{blockage}} = \text{clamp}\left(\frac{\text{occlusion\_percentage}}{100.0}, 0.0, 1.0\right)$$
+2. **Overflow Score ($S_{\text{overflow}}$, default $w = 0.45$):**
+   $$S_{\text{overflow}} = 0.65 \times p_{\text{15min}} + 0.35 \times p_{\text{30min}}$$
+3. **Rainfall Score ($S_{\text{rainfall}}$, default $w = 0.20$):** Empirical percentile rank against the historical rainfall distribution.
+4. **Vulnerability Score ($S_{\text{vulnerability}}$, default $w = 0.00$, optional):** Physical/demographic vulnerability index (`0.0`–`1.0`) when supplied.
+
+### Risk Classification Thresholds
+
+| Risk Level | Score Range | Operational Response |
+|---|---|---|
+| **LOW** | $0.00 - 0.29$ | Routine scheduled monitoring |
+| **MEDIUM** | $0.30 - 0.59$ | Heightened telemetry inspection |
+| **HIGH** | $0.60 - 0.79$ | Pre-emptive maintenance dispatch |
+| **CRITICAL** | $0.80 - 1.00$ | Immediate emergency crew deployment |
 
 ---
 
@@ -111,172 +103,184 @@ print(result)
 
 | Layer | Technology |
 |-------|-----------|
-| Computer Vision | PyTorch · YOLOv8 · OpenCV |
-| Prediction | LSTM (PyTorch) · XGBoost |
-| Backend | FastAPI |
-| Frontend | React.js · Leaflet.js |
-| Database | PostgreSQL / PostGIS |
+| Computer Vision | PyTorch · Ultralytics YOLOv8m · OpenCV (`opencv-python-headless`) |
+| Tabular & Time-Series ML | XGBoost · TensorFlow/Keras (CPU LSTM) · scikit-learn · joblib |
+| Backend API | FastAPI · Uvicorn · Pydantic |
+| Persistence | SQLite (`data/floodsentinel.db`) for crew alert dispatches |
+| Frontend Dashboard | React 18 · TypeScript · Vite · Leaflet (`react-leaflet`) · Recharts · Lucide Icons |
+| Deployment | Docker · Azure Container Apps (`2.0 Gi` RAM) · Vercel |
 
 ---
 
 ## Roadmap
 
 - [x] YOLOv8 baseline (Nano) — mAP 0.689
-- [x] Occlusion % estimation
-- [x] YOLOv8m optimized model
-- [x] LSTM / XGBoost overflow-risk model
-- [ ] FastAPI backend
-- [ ] React + Leaflet dashboard
-- [ ] End-to-end pipeline demo
+- [x] Occlusion % estimation from grate & blockage boxes
+- [x] YOLOv8m optimized model (`runs/detect/flood_sentinels_optimized_m-4/weights/best.pt`)
+- [x] Rainfall forecasting ensemble (XGBoost + subdivision-aware LSTM)
+- [x] Sensor overflow onset prediction (XGBoost 15m & 30m)
+- [x] FastAPI backend with end-to-end pipeline & SQLite dispatch persistence
+- [x] React + TypeScript + Leaflet + Recharts command dashboard
+- [x] Azure Container Apps backend + Vercel frontend deployment
 
 ---
 
 ## Project Structure
 
-```
+```text
 FloodSentinel/
+├── api/
+│   ├── main.py                      # FastAPI entrypoint, CORS, router registration
+│   ├── config.py                    # Environment settings, model/dataset paths
+│   ├── dependencies.py              # Thread-safe singleton ML model loaders
+│   ├── storage.py                   # SQLite alert dispatch persistence
+│   ├── schemas/api_models.py        # Pydantic request/response contracts
+│   └── routes/
+│       ├── health.py                # GET /api/health
+│       ├── blockage.py              # YOLOv8 upload & sample CCTV endpoints
+│       ├── rainfall.py              # Rainfall subdivision & forecast endpoints
+│       ├── overflow.py              # Sensor overflow onset endpoint
+│       ├── alerts.py                # Risk ranking & dispatch CRUD endpoints
+│       ├── pipeline.py              # POST /api/pipeline/assess (end-to-end)
+│       └── demo.py                  # GET /api/demo/risk (10 synthetic catchments)
 ├── src/floodsentinel/
-│   ├── estimate_occlusion.py        # Occlusion % from YOLO detections
-│   ├── train.py                     # YOLOv8 training script (GPU, augmentations)
-│   ├── batch_inference.py           # Run model on full test set
-│   ├── plot_results.py              # Visualise detections
-│   └── models/
-│       └── rainfall_predictor.py    # LSTM + XGBoost rainfall forecasting
-├── models/                          # Saved model weights & scalers
-│   ├── rainfall_lstm.keras
-│   ├── rainfall_xgboost.json
-│   └── *.pkl                        # Scalers & encoders
-├── rainfall_lstm_xgboost/           # Rainfall training data (gitignored)
-├── Yolo Dataset/                    # Train/valid/test images + labels
-├── configs/                         # Training config YAML
-├── tests/                           # Unit tests (pytest)
-└── .github/workflows/ci.yml         # Lint CI (ruff + black)
+│   ├── estimate_occlusion.py        # Occlusion % calculation & YOLO inference
+│   ├── train.py / batch_inference.py / plot_results.py
+│   ├── models/
+│   │   ├── rainfall_predictor.py    # XGBoost + Keras LSTM rainfall predictor
+│   │   └── evaluate_rainfall.py
+│   └── risk/
+│       ├── overflow_predictor.py    # XGBoost 15m/30m overflow classifier
+│       ├── rainfall_normalizer.py   # Empirical rainfall percentile normalizer
+│       ├── risk_fusion.py           # Weighted multi-modal fusion engine
+│       ├── risk_ranker.py           # Site ranking & explanation generator
+│       └── schemas.py
+├── frontend/
+│   ├── src/
+│   │   ├── pages/                   # Overview, Sites, Alerts, Fusion, Blockage,
+│   │   │                            # Rainfall, Overflow, Demo, About
+│   │   ├── components/              # Charts, FloodMap, SiteDetailModal, UI widgets
+│   │   ├── data/fallbackDemoData.ts # Fallback simulation data matching live schema
+│   │   ├── hooks/                   # useApiHealth, useDemoRisk
+│   │   ├── services/api.ts          # Typed API client
+│   │   └── test/                    # Vitest + React Testing Library specs
+│   ├── vercel.json                  # Vercel /api rewrite to Azure backend
+│   └── vite.config.ts               # Local /api proxy to http://localhost:8000
+├── models/                          # Saved XGBoost, LSTM, scalers & encoders
+├── runs/detect/
+│   ├── occlusion_results.csv        # Precomputed sample CCTV occlusion table
+│   ├── flood_sentinels_optimized_m-4/weights/best.pt
+│   └── flood_sentinels_v3/weights/best.pt
+├── Yolo Dataset/test/images/        # 98 sample CCTV test frames for live inspection & demo
+├── data/floodsentinel.db            # SQLite dispatch state database
+├── scripts/demo_risk_fusion.py      # CLI risk fusion demonstration
+├── tests/                           # Pytest suite (API, occlusion, risk fusion)
+├── Dockerfile                       # Single-worker CPU container for Azure
+├── .dockerignore                    # Slim build context (keeps weights & test frames)
+├── vercel.json                      # Root Vercel /api rewrite to Azure backend
+└── .github/workflows/ci.yml         # Ruff & Black CI workflow
 ```
 
 ---
 
-## References
+## Local Development Setup
 
-1. Jocher, G. et al. (2023). *YOLO by Ultralytics*. https://github.com/ultralytics/ultralytics
-2. *Storm Drain Model Dataset* — Roboflow, CC BY 4.0. https://universe.roboflow.com/cv-revvg/storm-drain-model-cjhye
-3. *Rainfall in India* — Kaggle. https://www.kaggle.com/datasets/rajanand/rainfall-in-india
+### Prerequisites
+- Python `3.10+`
+- Node.js + `pnpm` (or `npm`)
 
-### 4. Run Rainfall Forecasting Evaluation
+### 1. Clone & Install Python Dependencies
 ```bash
-python3 -m src.floodsentinel.models.evaluate_rainfall
+git clone https://github.com/krishnagupta2107/FloodSentinel.git
+cd FloodSentinel
+python -m venv venv
 ```
 
-### 5. Run Multi-Modal Risk Fusion Demo
+Activate the virtual environment:
+```powershell
+# Windows PowerShell
+.\venv\Scripts\Activate.ps1
+```
 ```bash
-python scripts/demo_risk_fusion.py
+# Linux / macOS
+source venv/bin/activate
 ```
 
----
-
-## ⚡ Risk Fusion & Prioritisation
-
-The **Risk Fusion & Prioritisation Module** synthesizes multimodal intelligence across visual inspections, sensor telemetry, and meteorological forecasts into a unified, actionable **Risk Score (0.0 to 1.0)** for ranking municipal catch basins.
-
-### Pipeline Architecture
-
-```text
-CCTV Inspection / Grate Image
-       ↓
-YOLOv8 Detection & Occlusion Severity (0.0 - 1.0)
-       ↓
-Underground Sensor Telemetry → XGBoost 15m/30m Overflow Probability (0.0 - 1.0)
-       ↓
-Rainfall Time-Series → LSTM/XGBoost Forecast (mm) → Empirical Percentile Normalization (0.0 - 1.0)
-       ↓
-Optional Site Vulnerability (0.0 - 1.0)
-       ↓
-Unified Multi-Modal Risk Score (0.0 - 1.0)
-       ↓
-Priority-Ranked Drainage Sites (Rank #1 = Critical)
-```
-
-### Risk Score Formulation
-
-The unified risk score is computed as a weighted linear combination of calibrated sub-scores:
-
-$$\text{Risk Score} = w_{\text{blockage}} \cdot S_{\text{blockage}} + w_{\text{overflow}} \cdot S_{\text{overflow}} + w_{\text{rainfall}} \cdot S_{\text{rainfall}} + w_{\text{vulnerability}} \cdot S_{\text{vulnerability}}$$
-
-where active weights dynamically re-normalize to $\sum w_i = 1.0$.
-
-#### Configurable Components:
-1. **Blockage Score ($S_{\text{blockage}}$):** Normalized CCTV grate visual occlusion:
-   $$S_{\text{blockage}} = \text{clamp}\left(\frac{\text{occlusion\_percentage}}{100.0}, 0.0, 1.0\right)$$
-2. **Overflow Score ($S_{\text{overflow}}$):** Weighted combination of underground sensor overflow probabilities:
-   $$S_{\text{overflow}} = 0.65 \times p_{\text{15min}} + 0.35 \times p_{\text{30min}}$$
-3. **Rainfall Score ($S_{\text{rainfall}}$):** Statistical percentile rank derived from the empirical historical rainfall distribution ($N=49,080$ records).
-4. **Vulnerability Score ($S_{\text{vulnerability}}$):** Optional demographic/infrastructure vulnerability index (marked unavailable if not present).
-
-#### Default Weight Distribution:
-- $w_{\text{blockage}} = 0.35$
-- $w_{\text{overflow}} = 0.45$
-- $w_{\text{rainfall}} = 0.20$
-- $w_{\text{vulnerability}} = 0.00$ *(optional)*
-
-#### Risk Classification Thresholds:
-| Risk Level | Score Range | Operational Response |
-|---|---|---|
-| **LOW** | $0.00 - 0.29$ | Routine scheduled monitoring |
-| **MEDIUM** | $0.30 - 0.59$ | Heightened telemetry inspection |
-| **HIGH** | $0.60 - 0.79$ | Pre-emptive maintenance dispatch |
----
-
-## 🌐 REST API Backend
-
-FloodSentinel includes a production-oriented **FastAPI** backend that exposes real-time inference endpoints for meteorological rainfall forecasting, sensor-based overflow prediction, and multi-modal risk ranking.
-
-### Architecture
-
-```text
-FastAPI Server (api/main.py)
-├── /api/health          → Service status & model readiness
-├── /api/risk/predict    → Meteorological rainfall forecast (XGBoost + LSTM)
-├── /api/risk/overflow   → Sensor telemetry overflow probability (XGBoost 15m/30m)
-├── /api/alerts/rank     → Multi-modal site prioritization & risk scoring
-└── /api/demo/risk       → Synthetic multi-catchment demonstration output
-```
-
-### Running the API
-
+Install dependencies:
 ```bash
-# Start FastAPI backend with hot-reload
-uvicorn api.main:app --reload --host 0.0.0.0 --port 8000
+pip install -r requirements.txt
 ```
 
-Interactive OpenAPI Documentation is available at:
+### 2. Start the FastAPI Backend (Terminal 1)
+```powershell
+# Windows (explicit venv python works even if Scripts wrappers are not activated)
+.\venv\Scripts\python.exe -m uvicorn api.main:app --reload --host 127.0.0.1 --port 8000
+```
+```bash
+# Linux / macOS
+uvicorn api.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Interactive OpenAPI docs:
 - **Swagger UI:** [http://localhost:8000/docs](http://localhost:8000/docs)
 - **ReDoc:** [http://localhost:8000/redoc](http://localhost:8000/redoc)
 
-### Environment Configuration
+### 3. Start the React Dashboard (Terminal 2)
+```bash
+cd frontend
+pnpm install
+pnpm run dev
+```
 
-| Variable | Default | Description |
-|---|---|---|
-| `API_HOST` | `0.0.0.0` | API bind address |
-| `API_PORT` | `8000` | API port |
-| `CORS_ORIGINS` | `http://localhost:3000,http://localhost:5173,...` | Allowed CORS origins for frontend client |
-| `ENVIRONMENT` | `development` | Application runtime environment |
+Dashboard runs at `http://localhost:5173` and proxies `/api/*` requests to `http://localhost:8000` via `frontend/vite.config.ts`.
 
-### API Endpoints
+### 4. CLI Scripts & Tests
+```bash
+# Run multi-modal risk fusion CLI demo
+python scripts/demo_risk_fusion.py
 
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/health` | Health status and ML model readiness |
-| `POST` | `/api/risk/predict` | Rainfall forecasting (12-month sequence → mm) |
-| `POST` | `/api/risk/overflow` | Underground sensor overflow onset probabilities |
-| `POST` | `/api/alerts/rank` | Multi-criteria drainage site ranking & risk scoring |
-| `GET` | `/api/demo/risk` | Demonstration risk ranking over sample CCTV grates |
+# Run rainfall evaluation
+python -m src.floodsentinel.models.evaluate_rainfall
+
+# Run YOLO occlusion inference on a single image
+python src/floodsentinel/estimate_occlusion.py "path/to/drain.jpg"
+
+# Backend tests & lint
+pytest
+ruff check .
+black --check .
+
+# Frontend tests & production build
+cd frontend
+pnpm test
+pnpm run build
+```
 
 ---
 
-### Example Requests & Responses
+## REST API Endpoints
 
-#### 1. Rainfall Forecasting (`POST /api/risk/predict`)
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/` | Service metadata & endpoint directory |
+| `GET` | `/api/health` | Service status & on-disk model readiness (`blockage`, `rainfall`, `overflow`, `fusion`) |
+| `POST` | `/api/blockage/detect` | Upload a CCTV image (`multipart/form-data`) for live YOLOv8m detection & base64 overlay |
+| `GET` | `/api/blockage/samples` | List sample CCTV test frames (`Yolo Dataset/test/images/`) |
+| `POST` | `/api/blockage/detect-sample` | Run live YOLOv8m inference on a sample test image |
+| `GET` | `/api/blockage/sample-image/{image_name}` | Serve raw sample CCTV test image |
+| `GET` | `/api/risk/subdivisions` | List supported meteorological subdivisions |
+| `POST` | `/api/risk/predict` | Next-month rainfall forecast (`XGBoost + LSTM`) from 12-month sequence |
+| `POST` | `/api/risk/overflow` | 15-min & 30-min drain overflow onset probabilities from sensor telemetry |
+| `POST` | `/api/alerts/rank` | Multi-modal risk scoring & priority ranking across multiple sites |
+| `GET` | `/api/alerts/dispatch` | Fetch persisted crew dispatch / acknowledgement records |
+| `POST` | `/api/alerts/dispatch/{site_id}` | Persist crew dispatch / acknowledgement state in SQLite |
+| `DELETE` | `/api/alerts/dispatch/{site_id}` | Clear dispatch state for a site |
+| `POST` | `/api/pipeline/assess` | Single-request end-to-end Model 1 + Model 2 + Model 3 + Fusion pipeline |
+| `GET` | `/api/demo/risk` | Synthetic 10-catchment (`SITE_CATCH_001`…`010`) multi-modal risk demonstration |
 
-**Request:**
+### Example Requests
+
+#### Rainfall Forecasting (`POST /api/risk/predict`)
 ```bash
 curl -X POST "http://localhost:8000/api/risk/predict" \
      -H "Content-Type: application/json" \
@@ -287,20 +291,7 @@ curl -X POST "http://localhost:8000/api/risk/predict" \
      }'
 ```
 
-**Response (HTTP 200):**
-```json
-{
-  "subdivision": "ANDAMAN & NICOBAR ISLANDS",
-  "target_month": 1,
-  "xgboost_prediction_mm": 77.87,
-  "lstm_prediction_mm": 75.27,
-  "average_prediction_mm": 76.57
-}
-```
-
-#### 2. Overflow Prediction (`POST /api/risk/overflow`)
-
-**Request:**
+#### Overflow Prediction (`POST /api/risk/overflow`)
 ```bash
 curl -X POST "http://localhost:8000/api/risk/overflow" \
      -H "Content-Type: application/json" \
@@ -318,110 +309,81 @@ curl -X POST "http://localhost:8000/api/risk/overflow" \
      }'
 ```
 
-**Response (HTTP 200):**
-```json
-{
-  "overflow_probability_15min": 0.2467,
-  "overflow_probability_30min": 0.9291,
-  "overflow_score": 0.4855
-}
+---
+
+## Environment Variables & Deployment (Azure + Vercel)
+
+### Backend Environment Variables (`api/config.py`)
+
+| Variable | Default | Description |
+|---|---|---|
+| `API_HOST` | `0.0.0.0` | API bind address |
+| `PORT` / `API_PORT` | `8000` | Listening port |
+| `CORS_ORIGINS` | `localhost:3000/5173`, `flood-sentinel-psi.vercel.app` | Comma-separated allowed CORS origins (`*.vercel.app` regex also enabled) |
+| `ENVIRONMENT` | `development` | Runtime environment (`production` on Azure) |
+| `YOLO_MODEL_PATH` | `runs/detect/flood_sentinels_optimized_m-4/weights/best.pt` | Override path to YOLO weights |
+| `SAMPLE_IMAGES_DIR` | `Yolo Dataset/test/images` | Override sample CCTV images directory |
+| `FLOODSENTINEL_DB_PATH` | `data/floodsentinel.db` | SQLite database path for alert dispatches |
+
+### Deploying Backend to Azure Container Apps
+
+Loading **PyTorch + YOLOv8m + TensorFlow CPU + XGBoost + OpenCV** exceeds 512 MB free-tier limits (such as Render Free). The included `Dockerfile` and `.dockerignore` package the backend, trained models, and all 98 sample CCTV frames for **Azure Container Apps (`1.0 vCPU`, `2.0 Gi` RAM)**:
+
+```powershell
+$RG = "floodsentinel-rg"
+$LOC = "centralindia"
+$ACR = "floodsentinelacr"
+$ENV_NAME = "floodsentinel-env"
+$APP_NAME = "floodsentinel-api"
+
+az group create --name $RG --location $LOC
+az acr create --resource-group $RG --name $ACR --sku Basic --admin-enabled true
+az acr build --registry $ACR --image floodsentinel-api:v1 .
+
+$ACR_USER = az acr credential show --name $ACR --query username -o tsv
+$ACR_PASS = az acr credential show --name $ACR --query "passwords[0].value" -o tsv
+
+az containerapp env create --name $ENV_NAME --resource-group $RG --location $LOC
+az containerapp create `
+  --name $APP_NAME `
+  --resource-group $RG `
+  --environment $ENV_NAME `
+  --image "$ACR.azurecr.io/floodsentinel-api:v1" `
+  --registry-server "$ACR.azurecr.io" `
+  --registry-username $ACR_USER `
+  --registry-password $ACR_PASS `
+  --target-port 8000 `
+  --ingress external `
+  --cpu 1.0 `
+  --memory 2.0Gi `
+  --min-replicas 1 `
+  --max-replicas 2 `
+  --env-vars ENVIRONMENT=production PORT=8000
 ```
 
-#### 3. Site Prioritization & Ranking (`POST /api/alerts/rank`)
+### Connecting Vercel Frontend
 
-**Request:**
-```json
-{
-  "sites": [
-    {
-      "site_id": "CATCH_BASIN_042",
-      "occlusion_percentage": 54.8,
-      "overflow_probability_15min": 0.82,
-      "overflow_probability_30min": 0.91,
-      "rainfall_prediction_mm": 145.0,
-      "vulnerability_score": null
-    }
-  ]
-}
-```
+- Both `vercel.json` and `frontend/vercel.json` rewrite `/api/:path*` to the Azure Container Apps backend (`https://floodsentinel-api.ashycliff-ff7104f9.centralindia.azurecontainerapps.io/api/:path*`), so `VITE_API_BASE_URL` can remain unset on Vercel (same-origin `/api/*` requests).
+- If hosting the frontend outside Vercel (without proxy rewrites) or pointing local Vite directly at Azure, set:
+  ```env
+  VITE_API_BASE_URL=https://floodsentinel-api.ashycliff-ff7104f9.centralindia.azurecontainerapps.io
+  ```
 
 ---
 
-## 🖥️ Interactive Frontend Dashboard
+## Demo Mode & Provenance Notes
 
-FloodSentinel includes a command-center React dashboard providing municipal operators with real-time multi-modal risk intelligence, geospatial visualization, and priority dispatch queues.
+- **Synthetic Catchment Bindings:** `GET /api/demo/risk` evaluates 10 synthetic scenario catchments (`SITE_CATCH_001` through `SITE_CATCH_010`) pairing real sample CCTV frames from `Yolo Dataset/test/images/` with live XGBoost + LSTM predictions.
+- **Simulated Map Coordinates:** Coordinates shown in `FloodMap` are simulated visualization offsets rather than live municipal GIS coordinates.
+- **Production Integration:** Bind real IoT telemetry streams and municipal GIS site IDs to `POST /api/alerts/rank` or `POST /api/pipeline/assess`.
 
-### 🏗️ Architecture
+---
 
-```
-frontend/
-├── src/
-│   ├── components/
-│   │   ├── charts/       # RiskBarChart, RiskRadar
-│   │   ├── dashboard/    # SiteDetailModal
-│   │   ├── layout/       # Sidebar (responsive), TopBar (model health pills)
-│   │   ├── map/          # FloodMap (interactive Leaflet with risk markers)
-│   │   └── ui/           # ScoreGauge, RiskTable, DemoBanner
-│   ├── hooks/            # useApiHealth, useDemoRisk
-│   ├── pages/            # OverviewPage, SitesPage, AlertsPage, FusionPage,
-│   │                     # RainfallPage, OverflowPage, DemoPage, AboutPage
-│   ├── services/         # Centralized API service with TypeScript interfaces
-│   ├── types/            # API schemas and UI contracts
-│   ├── utils/            # Risk color palettes, badges, formatting
-│   ├── App.tsx           # Route layout with command center header
-│   └── main.tsx          # React application root
-├── package.json
-└── vite.config.ts        # Vite build & test configuration with backend proxy
-```
+## References
 
-### ⚙️ Setup & Execution
-
-#### Terminal 1 — Start the FastAPI Backend:
-```bash
-# Activate virtual environment
-source .venv/bin/activate
-
-# Launch API server
-uvicorn api.main:app --reload --port 8000
-```
-
-#### Terminal 2 — Start the React Dashboard:
-```bash
-# Navigate to frontend
-cd frontend
-
-# Install dependencies
-npm install
-
-# Start Vite development server
-npm run dev
-```
-
-Dashboard will be available at `http://localhost:5173`.
-
-### 🧪 Frontend Testing & Build
-
-```bash
-cd frontend
-
-# Run unit tests (10 tests covering API service, risk formatting, map safety, and UI filters)
-npm test
-
-# Build production bundle
-npm run build
-```
-
-### 🔧 Configuration & Environment Variables
-
-| Variable | Default | Purpose |
-|----------|---------|---------|
-| `VITE_API_BASE_URL` | `""` (proxied to `http://localhost:8000` via Vite) | Backend API endpoint URL |
-
-### ⚠️ Geospatial Map & Demo Mode Notes
-
-- **Synthetic Bindings:** The `GET /api/demo/risk` endpoint feeds 10 synthetic scenario catchments (`SITE_CATCH_001` through `SITE_CATCH_010`) to safely illustrate multi-modal fusion.
-- **Simulated Map Coordinates:** Coordinates rendered in the interactive Leaflet map are simulated visualization coordinates for testing. Real municipal GIS shapefiles or live municipal GPS coordinates are not hardcoded in the codebase.
-- **Live Readiness:** Production deployments bind live sensor telemetry and CCTV frames to the `/api/alerts/rank` endpoint using genuine catchment identifiers.
+1. Jocher, G. et al. (2023). *YOLO by Ultralytics*. https://github.com/ultralytics/ultralytics
+2. *Storm Drain Model Dataset* — Roboflow, CC BY 4.0. https://universe.roboflow.com/cv-revvg/storm-drain-model-cjhye
+3. *Rainfall in India* — Kaggle. https://www.kaggle.com/datasets/rajanand/rainfall-in-india
 
 ---
 
